@@ -12,6 +12,7 @@ DEFAULT_FEATURES = {
     'content/deb',
     'content/python',
     'content/rpm',
+    'dns',
     'dynflow',
     'foreman',
     'foreman-proxy',
@@ -32,7 +33,7 @@ EXPECTED_FEATURES = {
     'default-iop': DEFAULT_FEATURES | {'iop', 'rh-cloud'},
     'default-kea': DEFAULT_FEATURES | {'dhcp'},
     'default-kea-iop': DEFAULT_FEATURES | {'dhcp', 'iop', 'rh-cloud'},
-    'upgrade': ((DEFAULT_FEATURES | {'iop', 'rh-cloud'}) - {'ansible', 'webhooks'}),
+    'upgrade': ((DEFAULT_FEATURES | {'iop', 'rh-cloud'}) - {'ansible', 'dns', 'webhooks'}),
     'migration': DEFAULT_FEATURES,
     'proxy': {
         'bmc',
