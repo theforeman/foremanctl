@@ -147,3 +147,9 @@ dhcp:
     plugin_name: dhcp
   dependencies:
     - foreman-proxy
+dns:
+  description: DNS management
+  foreman_proxy:
+    plugin_name: dns
+  dependencies:
+    - foreman-proxy
