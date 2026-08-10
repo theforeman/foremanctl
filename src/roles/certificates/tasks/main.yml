@@ -43,7 +43,7 @@
     - "{{ certificates_output_directory_certs }}/candlepin-client.crt"
     - "{{ certificates_output_directory_keys }}/candlepin-client.key"
     - "{{ certificates_output_directory_requests }}/candlepin-client.csr"
-  when: auth_bundle is not defined
+  when: not (certificates_auth_bundle | default(false) | bool)
 
 - name: 'Remove unused localhost certificate files'
   ansible.builtin.file:
@@ -56,11 +56,11 @@
     - "{{ certificates_output_directory_certs }}/localhost-client.crt"
     - "{{ certificates_output_directory_keys }}/localhost-client.key"
     - "{{ certificates_output_directory_requests }}/localhost-client.csr"
-  when: auth_bundle is not defined
+  when: not (certificates_auth_bundle | default(false) | bool)
 
 - name: 'Generate certificates'
   when:
-    - auth_bundle is not defined
+    - not certificates_auth_bundle | default(false)
     - certificates_generate
   block:
     - name: 'Generate CA certificate'
@@ -87,7 +87,7 @@
 
 - name: 'Consume certs'
   when:
-    - auth_bundle is defined
+    - certificates_auth_bundle | default(false)
     - not certificates_generate
   block:
     - name: Extract proxy auth bundle

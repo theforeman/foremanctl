@@ -8,8 +8,8 @@
 
       Run 'foremanctl features' to list all available features.
   vars:
-    found_invalid_features: "{{ features | invalid_features }}"
-  when: features | length > 0
+    found_invalid_features: "{{ check_features_features | invalid_features }}"
+  when: check_features_features | length > 0
 
 - name: Validate feature conflicts
   ansible.builtin.assert:
@@ -23,4 +23,4 @@
 
       These features cannot be enabled together.
   vars:
-    found_conflicts: "{{ enabled_features | conflicting_features }}"
+    found_conflicts: "{{ check_features_enabled_features | conflicting_features }}"

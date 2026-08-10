@@ -1,6 +1,6 @@
 ---
 - name: Backup pulp content
-  when: not skip_pulp_content | default(false)
+  when: not backup_skip_pulp_content
   block:
     - name: Find existing pulp content volume files
       ansible.builtin.find:
@@ -28,13 +28,11 @@
           media
           database_fields.symmetric.key
           django_secret_key
-          | split --bytes={{ tar_volume_size }} --numeric-suffixes --suffix-length=6 - "{{ backup_dir_full }}/pulp-content.tar.gz.part"
+          | split --bytes={{ backup_tar_volume_size }} --numeric-suffixes --suffix-length=6 - "{{ backup_dir_full }}/pulp-content.tar.gz.part"
         executable: /bin/bash
       register: backup_pulp_content_archive
       changed_when: true
-      when:
-        - tar_volume_size is defined
-        - tar_volume_size | length > 0
+      when: backup_tar_volume_size | length > 0
 
     - name: Backup pulp content directory with encryption keys (single archive)  # noqa: command-instead-of-module
       ansible.builtin.command:
@@ -50,7 +48,7 @@
           django_secret_key
       register: backup_pulp_content_archive
       changed_when: true
-      when: tar_volume_size is not defined or tar_volume_size | length == 0
+      when: backup_tar_volume_size | length == 0
 
     - name: Get pulp content archive info (single volume)
       ansible.builtin.stat:
@@ -58,7 +56,7 @@
       register: backup_pulp_content_archive_stat
       when:
         - backup_pulp_content_archive is succeeded
-        - tar_volume_size is not defined or tar_volume_size | length == 0
+        - backup_tar_volume_size | length == 0
 
     - name: Display pulp content backup completion (single volume)
       ansible.builtin.debug:
@@ -66,7 +64,7 @@
           Pulp content backup completed: {{ backup_dir_full }}/pulp-content.tar.gz
           ({{ (backup_pulp_content_archive_stat.stat.size / 1024 / 1024) | round(2) }} MB)
       when:
-        - tar_volume_size is not defined or tar_volume_size | length == 0
+        - backup_tar_volume_size | length == 0
         - backup_pulp_content_archive_stat is defined
         - backup_pulp_content_archive_stat.stat.exists
 
@@ -75,18 +73,15 @@
         paths: "{{ backup_dir_full }}"
         patterns: "pulp-content.tar.gz.part*"
       register: backup_pulp_volumes
-      when:
-        - tar_volume_size is defined
-        - tar_volume_size | length > 0
+      when: backup_tar_volume_size | length > 0
 
     - name: Calculate total volume size and metadata
       ansible.builtin.set_fact:
         backup_total_volume_size: "{{ backup_pulp_volumes.files | map(attribute='size') | sum }}"
         backup_pulp_volume_count: "{{ backup_pulp_volumes.matched }}"
-        backup_pulp_volume_size: "{{ tar_volume_size }}"
+        backup_pulp_volume_size: "{{ backup_tar_volume_size }}"
       when:
-        - tar_volume_size is defined
-        - tar_volume_size | length > 0
+        - backup_tar_volume_size | length > 0
         - backup_pulp_volumes.matched > 0
 
     - name: Display multi-volume pulp content backup completion
@@ -96,6 +91,5 @@
           ({{ (backup_total_volume_size | int / 1024 / 1024) | round(2) }} MB total):
           {{ backup_dir_full }}/pulp-content.tar.gz.part000000 - part{{ '%06d' | format(backup_pulp_volumes.matched - 1) }}
       when:
-        - tar_volume_size is defined
-        - tar_volume_size | length > 0
+        - backup_tar_volume_size | length > 0
         - backup_pulp_volumes.matched > 0

@@ -21,8 +21,8 @@
         foremanctl restore {{ restore_backup_dir }} --force
   when:
     - restore_existing_deployment.stat.exists
-    - not force | default(false)
-    - not validate | default(false)
+    - not restore_force
+    - not restore_validate
 
 - name: Check if backup directory exists
   ansible.builtin.stat:
@@ -230,5 +230,5 @@
 
 - name: Check database mode matches backup
   ansible.builtin.debug:
-    msg: "WARNING: Current database_mode ({{ database_mode }}) may not match backup configuration. Verify compatibility before proceeding."
-  when: restore_backup_metadata.database_mode is defined and restore_backup_metadata.database_mode != database_mode
+    msg: "WARNING: Current database_mode ({{ restore_current_database_mode }}) may not match backup configuration. Verify compatibility before proceeding."
+  when: restore_backup_metadata.database_mode is defined and restore_backup_metadata.database_mode != restore_current_database_mode

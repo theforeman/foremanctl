@@ -66,6 +66,8 @@
     - role: certificates
     - role: foreman_core_network
     - role: postgresql
+      vars:
+        postgresql_database_management_host: "{{ database_management_host }}"
     - role: valkey
     - role: candlepin
     - role: httpd
@@ -77,7 +79,9 @@
         foreman_development_candlepin_oauth_secret: "{{ candlepin_oauth_secret }}"
         foreman_development_database_password: "{{ foreman_database_password }}"
         foreman_development_valkey_password: "{{ foreman_valkey_password }}"
-
+        foreman_development_httpd_server_ca_certificate: "{{ httpd_server_ca_certificate }}"
+        foreman_development_httpd_server_certificate: "{{ httpd_server_certificate }}"
+        foreman_development_httpd_server_key: "{{ httpd_server_key }}"
     - role: iop_core
       when:
         - "enabled_features | has_feature('iop')"
@@ -85,6 +89,12 @@
         iop_core_gateway_url: "https://localhost:24443"
         iop_core_foreman_oauth_consumer_key: "{{ foreman_oauth_consumer_key }}"
         iop_core_foreman_oauth_consumer_secret: "{{ foreman_oauth_consumer_secret }}"
+        iop_core_postgresql_admin_password: "{{ postgresql_admin_password }}"
+        iop_core_postgresql_management_host: "{{ database_management_host }}"
+        iop_core_foreman_core_network_container_networks: "{{ foreman_core_network_container_networks }}"
+        iop_core_inventory_database_name: "{{ iop_inventory_database_name }}"
+        iop_core_inventory_database_user: "{{ iop_inventory_database_user }}"
+        iop_core_inventory_database_password: "{{ iop_inventory_database_password }}"
     - role: cloud_connector
       when:
         - enabled_features | has_feature('cloud-connector')

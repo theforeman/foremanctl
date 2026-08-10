@@ -121,7 +121,7 @@
     password: "{{ item.password }}"
     login_user: postgres
     login_password: "{{ postgresql_admin_password }}"
-    login_host: "{{ database_management_host }}"
+    login_host: "{{ postgresql_database_management_host }}"
     role_attr_flags: "{{ item.role_attr_flags | default(omit) }}"
     state: present
   loop: "{{ postgresql_users }}"
@@ -133,6 +133,6 @@
     owner: "{{ item.owner }}"
     login_user: postgres
     login_password: "{{ postgresql_admin_password }}"
-    login_host: "{{ database_management_host }}"
+    login_host: "{{ postgresql_database_management_host }}"
     state: present
   loop: "{{ postgresql_databases }}"

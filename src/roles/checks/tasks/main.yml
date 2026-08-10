@@ -6,16 +6,19 @@
 - name: Run cloud connector checks
   ansible.builtin.include_role:
     name: check_cloud_connector
-  when: enabled_features | has_feature('cloud-connector')
+  when: checks_enabled_features | has_feature('cloud-connector')
 
 - name: Run database index integrity checks
   ansible.builtin.include_role:
     name: check_database_index
   vars:
     check_database_index_database: "{{ item.database }}"
+    check_database_index_database_host: "{{ checks_database_host }}"
+    check_database_index_database_port: "{{ checks_database_port }}"
+    check_database_index_admin_password: "{{ checks_postgresql_admin_password }}"
   loop: "{{ checks_databases }}"
   no_log: true
-  when: database_mode == 'internal'
+  when: checks_database_mode == 'internal'
 
 - name: Report status of checks
   ansible.builtin.fail:
