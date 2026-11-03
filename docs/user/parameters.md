@@ -161,6 +161,19 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--add-feature tftp` | Enable the Smart Proxy TFTP integration. Requires `foreman-proxy` and an independently managed TFTP server. Foremanctl creates the directory if needed and configures Smart Proxy access. See the [TFTP integration guide](tftp.md). | `--foreman-proxy-tftp` |
 | `--tftp-root` | Absolute directory on the host running the Smart Proxy. Defaults to `/var/lib/tftpboot`. Foremanctl creates it if missing and configures ownership and permissions for Smart Proxy. | `--foreman-proxy-tftp-root` |
 | `--tftp-servername` | TFTP server hostname or IP address that booting clients can reach. An IP address avoids depending on client DNS. Defaults to the Smart Proxy hostname if not specified. | `--foreman-proxy-tftp-servername` |
+| `--add-feature dhcp-infoblox` | Enable Infoblox DHCP provider for Smart Proxy | `--enable-foreman-proxy-plugin-dhcp-infoblox` |
+| `--dhcp-server` | Address or hostname of the DHCP server to manage, must not be URL | `--foreman-proxy-dhcp-server` |
+| `--dhcp-infoblox-username` | Infoblox username for DHCP management | `--foreman-proxy-plugin-dhcp-infoblox-username` |
+| `--dhcp-infoblox-password` | Infoblox password for DHCP management | `--foreman-proxy-plugin-dhcp-infoblox-password` |
+| `--dhcp-infoblox-dns-view` | Infoblox DNS view to use for DHCP-managed records | `--foreman-proxy-plugin-dhcp-infoblox-dns-view` |
+| `--dhcp-infoblox-network-view` | Infoblox network view to use for DHCP | `--foreman-proxy-plugin-dhcp-infoblox-network-view` |
+| `--dhcp-infoblox-record-type` | Infoblox record type to create for DHCP leases (`fixedaddress`, `host`) | `--foreman-proxy-plugin-dhcp-infoblox-record-type` |
+| `--dhcp-infoblox-used-ips-search-type` | Search type Infoblox uses to determine used IPs (`record_type`, `used`) | `--foreman-proxy-plugin-dhcp-infoblox-used-ips-search-type` |
+| `--add-feature dns-infoblox` | Enable Infoblox DNS provider for Smart Proxy | `--enable-foreman-proxy-plugin-dns-infoblox` |
+| `--dns-infoblox-username` | Infoblox username for DNS management | `--foreman-proxy-plugin-dns-infoblox-username` |
+| `--dns-infoblox-password` | Infoblox password for DNS management | `--foreman-proxy-plugin-dns-infoblox-password` |
+| `--dns-infoblox-dns-view` | Infoblox DNS view to use | `--foreman-proxy-plugin-dns-infoblox-dns-view` |
+| `--dns-infoblox-dns-server` | Infoblox grid DNS server hostname or IP | `--foreman-proxy-plugin-dns-infoblox-dns-server` |
 
 ### Unmapped
 
@@ -170,6 +183,10 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-proxy-oauth-consumer-secret` | OAuth consumer secret for Smart Proxy | Not required(Managed automatically via auth bundle) |
 | `--foreman-proxy-templates-listen-on` | Templates proxy to listen on https, http, or both | No longer supported |
 | `--foreman-proxy-tftp-managed` | Manage the TFTP daemon | TFTP daemon management is unsupported; keep the existing service independently managed |
+| `--foreman-proxy-dhcp-managed` | Manage the DHCP daemon | DHCP daemon management is unsupported; foremanctl only configures the Smart Proxy DHCP module, not an external DHCP service |
+| `--foreman-proxy-dns-managed` | Manage the DNS daemon | DNS daemon management is unsupported; foremanctl only configures the Smart Proxy DNS module, not an external DNS service |
+| `--foreman-proxy-dhcp-provider` | DHCP provider for the DHCP module | Automatically derived from `--add-feature dhcp-infoblox` |
+| `--foreman-proxy-dns-provider` | DNS provider for the DNS module | Automatically derived from `--add-feature dns-infoblox` |
 
 ### Undetermined
 
@@ -179,18 +196,14 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-proxy-register-in-foreman` | | foreman_proxy | register_in_foreman |
 | `--foreman-proxy-trusted-hosts` | | foreman_proxy | trusted_hosts |
 | `--foreman-proxy-dhcp` | Enables DHCP feature in smart-proxy | foreman_proxy | dhcp |
-| `--foreman-proxy-dhcp-provider` | | foreman_proxy | dhcp_provider |
 | `--foreman-proxy-dhcp-subnets` | | foreman_proxy | dhcp_subnets |
 | `--foreman-proxy-dhcp-key-name` | | foreman_proxy | dhcp_key_name |
 | `--foreman-proxy-dhcp-key-secret` | | foreman_proxy | dhcp_key_secret |
 | `--foreman-proxy-dhcp-ipxefilename` | | foreman_proxy | dhcp_ipxefilename |
 | `--foreman-proxy-dhcp-ipxe-bootstrap` | | foreman_proxy | dhcp_ipxe_bootstrap |
-| `--foreman-proxy-dhcp-server` | | foreman_proxy | dhcp_server |
 | `--foreman-proxy-libvirt-network` | | foreman_proxy | libvirt_network |
 | `--foreman-proxy-libvirt-url` | | foreman_proxy | libvirt_url |
 | `--foreman-proxy-dns` | | foreman_proxy | dns |
-| `--foreman-proxy-dns-managed` | | foreman_proxy | dns_managed |
-| `--foreman-proxy-dns-provider` | | foreman_proxy | foreman_proxy::dns_provider |
 | `--foreman-proxy-dns-server` | | foreman_proxy | foreman_proxy::dns_server |
 | `--foreman-proxy-keyfile` | | foreman_proxy | foreman_proxy::keyfile |
 | `--foreman-proxy-plugin-dns-powerdns-rest-api-key` | | foreman_proxy::plugin::dns_powerdns | rest_api_key |
@@ -214,17 +227,8 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-proxy-plugin-openscap-puppet-module` | | foreman_proxy::plugin::openscap | puppet_module |
 | `--foreman-proxy-http` | | | |
 | `--foreman-proxy-plugin-ansible-working-dir` | | | |
-| `--foreman-proxy-plugin-dhcp-infoblox-dns-view` | | | |
-| `--foreman-proxy-plugin-dhcp-infoblox-network-view` | | | |
-| `--foreman-proxy-plugin-dhcp-infoblox-password` | | | |
-| `--foreman-proxy-plugin-dhcp-infoblox-record-type` | | | |
-| `--foreman-proxy-plugin-dhcp-infoblox-username` | | | |
 | `--foreman-proxy-plugin-discovery-install-images` | | | |
 | `--foreman-proxy-plugin-discovery-source-url` | | | |
-| `--foreman-proxy-plugin-dns-infoblox-dns-server` | | | |
-| `--foreman-proxy-plugin-dns-infoblox-dns-view` | | | |
-| `--foreman-proxy-plugin-dns-infoblox-password` | | | |
-| `--foreman-proxy-plugin-dns-infoblox-username` | | | |
 | `--foreman-proxy-plugin-remote-execution-script-cockpit-integration` | | | |
 | `--foreman-proxy-plugin-remote-execution-script-ssh-kerberos-auth` | | | |
 | `--foreman-proxy-realm` | | | |
