@@ -152,3 +152,21 @@ service equivalent: Foremanctl does not install or control a TFTP daemon. Keep
 the existing daemon and files in place. When TFTP is enabled, Foremanctl creates
 the configured directory if needed and configures its ownership and permissions
 for the Smart Proxy image user.
+
+## DHCP and DNS providers
+
+Migration enables the `dhcp` and `dns` features only when the installer had the
+matching service (`foreman_proxy::dhcp`, `foreman_proxy::dns`) enabled and its
+provider has a Foremanctl equivalent:
+
+| Installer provider | Foremanctl result |
+|--------------------|-------------------|
+| `foreman_proxy::dhcp_provider: infoblox` | `dhcp` feature, `--dhcp-provider infoblox`; `foreman_proxy::dhcp_server` and the `foreman_proxy::plugin::dhcp::infoblox` settings are migrated |
+| `foreman_proxy::dns_provider: infoblox` | `dns` feature, `--dns-provider infoblox`; the `foreman_proxy::plugin::dns::infoblox` settings are migrated |
+| `foreman_proxy::dns_provider: nsupdate` | `dns` feature, `--dns-provider nsupdate`; `foreman_proxy::dns_server` and `foreman_proxy::keyfile` are migrated |
+
+Any other provider of an enabled service (for example ISC DHCP) is reported as
+unmappable for manual review. `foreman_proxy::dhcp_server`, `foreman_proxy::dns_server`
+and `foreman_proxy::keyfile` are only migrated for the provider in use.
+`foreman_proxy::dns_managed` has no equivalent: Foremanctl does not manage the
+DNS server itself, so keep the existing BIND service in place.

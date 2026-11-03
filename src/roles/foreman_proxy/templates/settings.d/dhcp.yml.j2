@@ -3,7 +3,10 @@
 # This enables the DHCP module and selects the provider
 
 :enabled: {{ feature_enabled }}
-:use_provider: {{ foreman_proxy_dhcp_provider }}
+:use_provider: {{ foreman_proxy_dhcp_provider_name }}
+{% if foreman_proxy_dhcp_server %}
+:server: {{ foreman_proxy_dhcp_server | to_json }}
+{% endif %}
 {% if foreman_proxy_dhcp_subnets is defined and foreman_proxy_dhcp_subnets %}
 :subnets: {{ foreman_proxy_dhcp_subnets | to_json }}
 {% endif %}

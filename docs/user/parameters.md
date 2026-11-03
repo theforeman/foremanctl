@@ -188,9 +188,22 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--tftp-root` | Absolute directory on the host running the Smart Proxy. Defaults to `/var/lib/tftpboot`. Foremanctl creates it if missing and configures ownership and permissions for Smart Proxy. | `--foreman-proxy-tftp-root` |
 | `--tftp-servername` | TFTP server hostname or IP address that booting clients can reach. An IP address avoids depending on client DNS. Defaults to the Smart Proxy hostname if not specified. | `--foreman-proxy-tftp-servername` |
 | `--add-feature dns` | Enable DNS feature | `--foreman-proxy-dns` |
-| `--dns-provider` | Select DNS provider | `--foreman-proxy-dns-provider` |
+| `--dns-provider` | Select DNS provider (`nsupdate`, `infoblox`) | `--foreman-proxy-dns-provider` |
 | `--dns-server` | Configure the target DNS server | `--foreman-proxy-dns-server` |
 | `--dns-nsupdate-keyfile` | Configure the key for the target DNS server | `--foreman-proxy-keyfile` |
+| `--add-feature dhcp` | Enable DHCP feature | `--foreman-proxy-dhcp` |
+| `--dhcp-provider` | Select DHCP provider (`kea`, `infoblox`) | `--foreman-proxy-dhcp-provider` |
+| `--dhcp-server` | Hostname or IPv4 address (not a URL) of the DHCP server to manage. Required with `--dhcp-provider infoblox`, where it is the Infoblox grid master | `--foreman-proxy-dhcp-server` |
+| `--foreman-proxy-dhcp-infoblox-username` | Infoblox username for DHCP management | `--foreman-proxy-plugin-dhcp-infoblox-username` |
+| `--foreman-proxy-dhcp-infoblox-password` | Infoblox password for DHCP management. Persisted in plain text in the foremanctl parameters file, like other persisted passwords | `--foreman-proxy-plugin-dhcp-infoblox-password` |
+| `--foreman-proxy-dhcp-infoblox-dns-view` | Infoblox DNS view to use for DHCP-managed records | `--foreman-proxy-plugin-dhcp-infoblox-dns-view` |
+| `--foreman-proxy-dhcp-infoblox-network-view` | Infoblox network view to use for DHCP | `--foreman-proxy-plugin-dhcp-infoblox-network-view` |
+| `--foreman-proxy-dhcp-infoblox-record-type` | Infoblox record type to create for DHCP leases (`fixedaddress`, `host`). `host` cannot be combined with `--dns-provider infoblox` | `--foreman-proxy-plugin-dhcp-infoblox-record-type` |
+| `--foreman-proxy-dhcp-infoblox-used-ips-search-type` | Search type Infoblox uses to determine used IPs (`record_type`, `used`) | `--foreman-proxy-plugin-dhcp-infoblox-used-ips-search-type` |
+| `--foreman-proxy-dns-infoblox-username` | Infoblox username for DNS management | `--foreman-proxy-plugin-dns-infoblox-username` |
+| `--foreman-proxy-dns-infoblox-password` | Infoblox password for DNS management. Persisted in plain text in the foremanctl parameters file, like other persisted passwords | `--foreman-proxy-plugin-dns-infoblox-password` |
+| `--foreman-proxy-dns-infoblox-dns-view` | Infoblox DNS view to use | `--foreman-proxy-plugin-dns-infoblox-dns-view` |
+| `--foreman-proxy-dns-infoblox-dns-server` | Hostname or IPv4 address (not a URL) of the Infoblox grid DNS server | `--foreman-proxy-plugin-dns-infoblox-dns-server` |
 
 ### Unmapped
 
@@ -202,7 +215,6 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-proxy-tftp-managed` | Manage the TFTP daemon | TFTP daemon management is unsupported; keep the existing service independently managed |
 | `--foreman-proxy-dns-managed` | Installer managed DNS | not supported |
 | `--foreman-proxy-dhcp` | Enables DHCP feature in smart-proxy | Superseded by `--add-feature dhcp` |
-| `--foreman-proxy-dhcp-provider` | Selects the DHCP provider | Superseded by `--foreman-proxy-dhcp-provider=kea` |
 
 ### Undetermined
 
@@ -215,7 +227,6 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-proxy-dhcp-key-secret` | | foreman_proxy | dhcp_key_secret |
 | `--foreman-proxy-dhcp-ipxefilename` | | foreman_proxy | dhcp_ipxefilename |
 | `--foreman-proxy-dhcp-ipxe-bootstrap` | | foreman_proxy | dhcp_ipxe_bootstrap |
-| `--foreman-proxy-dhcp-server` | | foreman_proxy | dhcp_server |
 | `--foreman-proxy-libvirt-network` | | foreman_proxy | libvirt_network |
 | `--foreman-proxy-libvirt-url` | | foreman_proxy | libvirt_url |
 | `--foreman-proxy-plugin-dns-powerdns-rest-api-key` | | foreman_proxy::plugin::dns_powerdns | rest_api_key |
@@ -239,17 +250,8 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-proxy-plugin-openscap-puppet-module` | | foreman_proxy::plugin::openscap | puppet_module |
 | `--foreman-proxy-http` | | | |
 | `--foreman-proxy-plugin-ansible-working-dir` | | | |
-| `--foreman-proxy-plugin-dhcp-infoblox-dns-view` | | | |
-| `--foreman-proxy-plugin-dhcp-infoblox-network-view` | | | |
-| `--foreman-proxy-plugin-dhcp-infoblox-password` | | | |
-| `--foreman-proxy-plugin-dhcp-infoblox-record-type` | | | |
-| `--foreman-proxy-plugin-dhcp-infoblox-username` | | | |
 | `--foreman-proxy-plugin-discovery-install-images` | | | |
 | `--foreman-proxy-plugin-discovery-source-url` | | | |
-| `--foreman-proxy-plugin-dns-infoblox-dns-server` | | | |
-| `--foreman-proxy-plugin-dns-infoblox-dns-view` | | | |
-| `--foreman-proxy-plugin-dns-infoblox-password` | | | |
-| `--foreman-proxy-plugin-dns-infoblox-username` | | | |
 | `--foreman-proxy-plugin-remote-execution-script-cockpit-integration` | | | |
 | `--foreman-proxy-plugin-remote-execution-script-ssh-kerberos-auth` | | | |
 | `--foreman-proxy-realm` | | | |

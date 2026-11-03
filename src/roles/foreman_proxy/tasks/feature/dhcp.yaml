@@ -1,27 +1,15 @@
-- name: Create config secret for DHCP provider {{ foreman_proxy_dhcp_provider }}
-  containers.podman.podman_secret:
-    state: present
-    name: foreman-proxy-{{ foreman_proxy_dhcp_provider }}-yml
-    data: "{{ lookup('ansible.builtin.template', 'settings.d/' + foreman_proxy_dhcp_provider + '.yml.j2') }}"
-  notify:
-    - Restart Foreman Proxy
-    - Refresh Foreman Proxy
-
-- name: Mount config secret for DHCP provider {{ foreman_proxy_dhcp_provider }}
-  ansible.builtin.copy:
-    dest: /etc/containers/systemd/foreman-proxy.container.d/{{ foreman_proxy_dhcp_provider }}.conf
-    content: |
-      [Container]
-      Secret=foreman-proxy-{{ foreman_proxy_dhcp_provider }}-yml,type=mount,target=/etc/foreman-proxy/settings.d/{{ foreman_proxy_dhcp_provider }}.yml
-    mode: '0644'
-    owner: root
-    group: root
-  notify:
-    - Restart Foreman Proxy
-    - Refresh Foreman Proxy
+---
+# Render every known provider so switching providers turns the previous one off.
+# feature.yaml only treats the string 'false' as disabled, so pass strings, not booleans.
+- name: Include tasks for {{ item }}
+  ansible.builtin.include_tasks: feature.yaml
+  vars:
+    feature_enabled: "{{ 'true' if foreman_proxy_dhcp_provider_name == item else 'false' }}"
+    feature_name: "{{ item }}"
+  loop: "{{ foreman_proxy_dhcp_provider_list }}"
 
 - name: Manage the Kea DHCP API CA certificate mount
-  when: foreman_proxy_dhcp_kea_ca_certificate is truthy and foreman_proxy_dhcp_kea_verify_ssl
+  when: foreman_proxy_dhcp_provider_name == 'dhcp_kea' and foreman_proxy_dhcp_kea_ca_certificate is truthy and foreman_proxy_dhcp_kea_verify_ssl
   notify:
     - Restart Foreman Proxy
     - Refresh Foreman Proxy
@@ -43,7 +31,7 @@
         group: root
 
 - name: Remove the Kea DHCP API CA certificate mount
-  when: not (foreman_proxy_dhcp_kea_ca_certificate is truthy and foreman_proxy_dhcp_kea_verify_ssl)
+  when: not (foreman_proxy_dhcp_provider_name == 'dhcp_kea' and foreman_proxy_dhcp_kea_ca_certificate is truthy and foreman_proxy_dhcp_kea_verify_ssl)
   notify:
     - Restart Foreman Proxy
     - Refresh Foreman Proxy

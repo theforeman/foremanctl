@@ -59,6 +59,18 @@ variables:
     persist: false
 
   # DHCP settings
+  foreman_proxy_dhcp_provider:
+    parameter: --dhcp-provider
+    help: "DHCP provider to use (default: kea)."
+    choices:
+      - kea
+      - infoblox
+  foreman_proxy_dhcp_server:
+    parameter: --dhcp-server
+    help: >-
+      Hostname or IPv4 address (not a URL) of the DHCP server to manage.
+      Required with --dhcp-provider infoblox, where it is the Infoblox grid master.
+    type: FQDN
   foreman_proxy_dhcp_kea_url:
     parameter: --foreman-proxy-dhcp-kea-url
     help: Kea DHCP HTTP API URL (e.g., http://kea.example.com)
@@ -85,6 +97,30 @@ variables:
     parameter: --foreman-proxy-dhcp-subnets
     help: Restrict DHCP management to specific subnets (CIDR format)
     action: append
+  foreman_proxy_dhcp_infoblox_username:
+    parameter: --foreman-proxy-dhcp-infoblox-username
+    help: Infoblox username for DHCP management.
+  foreman_proxy_dhcp_infoblox_password:
+    parameter: --foreman-proxy-dhcp-infoblox-password
+    help: Infoblox password for DHCP management.
+  foreman_proxy_dhcp_infoblox_dns_view:
+    parameter: --foreman-proxy-dhcp-infoblox-dns-view
+    help: "Infoblox DNS view to use for DHCP-managed records (default: default)."
+  foreman_proxy_dhcp_infoblox_network_view:
+    parameter: --foreman-proxy-dhcp-infoblox-network-view
+    help: "Infoblox network view to use for DHCP (default: default)."
+  foreman_proxy_dhcp_infoblox_record_type:
+    parameter: --foreman-proxy-dhcp-infoblox-record-type
+    help: "Infoblox record type to create for DHCP leases (default: fixedaddress)."
+    choices:
+      - fixedaddress
+      - host
+  foreman_proxy_dhcp_infoblox_used_ips_search_type:
+    parameter: --foreman-proxy-dhcp-infoblox-used-ips-search-type
+    help: "Search type Infoblox uses to determine used IPs (default: record_type)."
+    choices:
+      - record_type
+      - used
 
   # DNS settings
   foreman_proxy_dns_provider:
@@ -92,6 +128,7 @@ variables:
     help: DNS provider to use.
     choices:
       - nsupdate
+      - infoblox
   foreman_proxy_dns_nsupdate_keyfile:
     parameter: --dns-nsupdate-keyfile
     help: Key file to be used to authenticate with the DNS server
@@ -100,8 +137,34 @@ variables:
     parameter: --dns-server
     help: Hostname of the DNS server to communicate with
     type: FQDN
+  foreman_proxy_dns_infoblox_username:
+    parameter: --foreman-proxy-dns-infoblox-username
+    help: Infoblox username for DNS management.
+  foreman_proxy_dns_infoblox_password:
+    parameter: --foreman-proxy-dns-infoblox-password
+    help: Infoblox password for DNS management.
+  foreman_proxy_dns_infoblox_dns_view:
+    parameter: --foreman-proxy-dns-infoblox-dns-view
+    help: "Infoblox DNS view to use (default: default)."
+  foreman_proxy_dns_infoblox_dns_server:
+    parameter: --foreman-proxy-dns-infoblox-dns-server
+    help: Hostname or IPv4 address (not a URL) of the Infoblox grid DNS server.
+    type: FQDN
 
 constraints:
+  required_together:
+    - [foreman_proxy_dhcp_infoblox_username, foreman_proxy_dhcp_infoblox_password]
+    - [foreman_proxy_dns_infoblox_dns_server, foreman_proxy_dns_infoblox_username, foreman_proxy_dns_infoblox_password]
   required_in_list:
     - [[[features, dns]], [foreman_proxy_dns_provider]]
     - [[[features, dns], [foreman_proxy_dns_provider, nsupdate]], [foreman_proxy_dns_nsupdate_keyfile, foreman_proxy_dns_server]]
+    - - - [features, dhcp]
+        - [foreman_proxy_dhcp_provider, infoblox]
+      - - foreman_proxy_dhcp_server
+        - foreman_proxy_dhcp_infoblox_username
+        - foreman_proxy_dhcp_infoblox_password
+    - - - [features, dns]
+        - [foreman_proxy_dns_provider, infoblox]
+      - - foreman_proxy_dns_infoblox_dns_server
+        - foreman_proxy_dns_infoblox_username
+        - foreman_proxy_dns_infoblox_password
