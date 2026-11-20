@@ -40,6 +40,7 @@
 {% endif %}
 
   <Location "/pulp/content">
+    ProxyPreserveHost On
     RequestHeader unset X-CLIENT-CERT
     RequestHeader set X-CLIENT-CERT "%{SSL_CLIENT_CERT}s" env=SSL_CLIENT_CERT
     RequestHeader set X-FORWARDED-PROTO expr=%{REQUEST_SCHEME}
@@ -48,6 +49,7 @@
   </Location>
 
   <Location "/pulp/isos">
+    ProxyPreserveHost On
     RequestHeader unset X-CLIENT-CERT
     RequestHeader set X-CLIENT-CERT "%{SSL_CLIENT_CERT}s" env=SSL_CLIENT_CERT
     RequestHeader set X-FORWARDED-PROTO expr=%{REQUEST_SCHEME}

@@ -63,8 +63,12 @@
 
   ProxyPass /pulp_ansible/galaxy/ {{ httpd_pulp_api_backend }}/pulp_ansible/galaxy/
   ProxyPassReverse /pulp_ansible/galaxy/ {{ httpd_pulp_api_backend }}/pulp_ansible/galaxy/
+  <Location /pulp_ansible/galaxy/>
+    ProxyPreserveHost On
+  </Location>
 
   <Location "/pulpcore_registry">
+    ProxyPreserveHost On
     RequestHeader unset REMOTE_USER
     RequestHeader unset REMOTE-USER
     RequestHeader set REMOTE-USER "admin" "expr=%{SSL_CLIENT_S_DN_CN} == '{{ ansible_facts['fqdn'] }}'"
@@ -77,8 +81,12 @@
 
   ProxyPass /pulp/container/ {{ httpd_pulp_content_backend }}/pulp/container/
   ProxyPassReverse /pulp/container/ {{ httpd_pulp_content_backend }}/pulp/container/
+  <Location /pulp/container/>
+    ProxyPreserveHost On
+  </Location>
 
   <Location "/pulp/content">
+    ProxyPreserveHost On
     RequestHeader unset X-CLIENT-CERT
     RequestHeader set X-CLIENT-CERT "%{SSL_CLIENT_CERT}s" env=SSL_CLIENT_CERT
     ProxyPass {{ httpd_pulp_content_backend }}/pulp/content disablereuse=on timeout=600
@@ -86,6 +94,7 @@
   </Location>
 
   <Location "/pulp/isos">
+    ProxyPreserveHost On
     RequestHeader unset X-CLIENT-CERT
     RequestHeader set X-CLIENT-CERT "%{SSL_CLIENT_CERT}s" env=SSL_CLIENT_CERT
     ProxyPass {{ httpd_pulp_content_backend }}/pulp/content disablereuse=on timeout=600
@@ -97,6 +106,7 @@
 {% endfor %}
 
   <Location "/pulp/api/v3">
+    ProxyPreserveHost On
     RequestHeader unset REMOTE_USER
     RequestHeader unset REMOTE-USER
     RequestHeader set REMOTE-USER "admin" "expr=%{SSL_CLIENT_S_DN_CN} == '{{ ansible_facts['fqdn'] }}'"
@@ -127,12 +137,15 @@
 
   ProxyPass /pulp/assets/ {{ httpd_pulp_api_backend }}/pulp/assets/
   ProxyPassReverse /pulp/assets/ {{ httpd_pulp_api_backend }}/pulp/assets/
+  <Location /pulp/assets/>
+    ProxyPreserveHost On
+  </Location>
 
   ## Proxy rules
   ProxyRequests Off
   ProxyAddHeaders On
-  ProxyPreserveHost {{ 'On' if httpd_with_foreman else 'Off' }}
 {% if httpd_with_foreman %}
+  ProxyPreserveHost On
   ProxyPass /pulp !
   ProxyPass /pub !
   ProxyPass /icons !
