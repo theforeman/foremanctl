@@ -77,6 +77,24 @@ def test_tftp_directory_exists(server, tftp_root):
 
 
 @pytest.mark.feature("tftp")
+@pytest.mark.parametrize(
+    "subdirectory",
+    [
+        "boot",
+        "host-config",
+        "pxelinux.cfg",
+        "grub2",
+        "grub2/fonts",
+        "grub2/locale",
+        "bootloader-universe/pxegrub2",
+    ],
+)
+def test_tftp_directory_layout(server, tftp_root, subdirectory):
+    """Verify deployment creates the full TFTP directory layout."""
+    assert server.run(f"ls -ld {shlex.quote(f'{tftp_root}/{subdirectory}')}").succeeded
+
+
+@pytest.mark.feature("tftp")
 def test_tftp_directory_ownership(server, tftp_root):
     """Verify the Smart Proxy container user owns the TFTP root."""
     uid = server.check_output("podman exec foreman-proxy id -u").strip()
@@ -122,6 +140,40 @@ def test_tftp_settings_configured(server, proxy_v2_features, obsah_params, tftp_
 
     assert settings[":tftproot"] == tftp_mount["Destination"]
     assert settings.get(":tftp_servername") == obsah_params.get("foreman_proxy_tftp_servername")
+
+
+@pytest.mark.feature("tftp")
+def test_tftp_pxelinux_bootloader_files_installed(server, obsah_params, tftp_root):
+    """Verify PXELinux bootloader files are copied from the Smart Proxy image."""
+    if not obsah_params.get("foreman_proxy_tftp_pxelinux"):
+        pytest.skip("--tftp-pxelinux was not requested for this deployment")
+
+    pxelinux_files = [
+        "pxelinux.0",
+        "ldlinux.c32",
+        "libcom32.c32",
+        "libutil.c32",
+        "menu.c32",
+        "chain.c32",
+        "mboot.c32",
+        "memdisk",
+    ]
+    for filename in pxelinux_files:
+        assert server.run(f"test -s {shlex.quote(f'{tftp_root}/{filename}')}").succeeded
+
+
+@pytest.mark.feature("tftp")
+def test_tftp_grub2_bootloader_files_installed(server, obsah_params, tftp_root):
+    """Verify GRUB2 EFI bootloader files are copied from the Smart Proxy image."""
+    if not obsah_params.get("foreman_proxy_tftp_grub2"):
+        pytest.skip("--tftp-grub2 was not requested for this deployment")
+
+    grub2_files = ["grubx64.efi", "shimx64.efi", "mmx64.efi"]
+    for filename in grub2_files:
+        assert server.run(f"test -s {shlex.quote(f'{tftp_root}/grub2/{filename}')}").succeeded
+
+    assert server.run(f"test -d {shlex.quote(f'{tftp_root}/grub2/x86_64-efi')}").succeeded
+    assert server.run(f"test -L {shlex.quote(f'{tftp_root}/grub2/shim.efi')}").succeeded
 
 
 @pytest.mark.feature("tftp")

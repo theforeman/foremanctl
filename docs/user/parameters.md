@@ -142,6 +142,15 @@ There are multiple use cases from the users perspective that dictate what parame
 
 ## Smart Proxy
 
+### New
+
+| Parameter | Description |
+| ----------| ----------- |
+| `--tftp-pxelinux` | Flag. When present, install PXELinux bootloader files into `--tftp-root`. Disabled by default. Existing files are never overwritten. |
+| `--tftp-grub2` | Flag. Enable installing GRUB2 EFI bootloader and shim files into `--tftp-root`. Enabled by default. Existing files are never overwritten. |
+| `--no-tftp-grub2` | Flag. Disable installing GRUB2 EFI bootloader and shim files. |
+| `--tftp-force-refresh` | Flag. When present, overwrite existing PXELinux/GRUB2 bootloader files in `--tftp-root` with the versions from the Smart Proxy image. |
+
 ### Mapped
 
 | Parameter | Description | foreman-installer Parameters |
