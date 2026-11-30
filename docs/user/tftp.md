@@ -7,6 +7,20 @@ including those of existing contents, so the Smart Proxy can read, write, and
 remove files. It keeps the existing group ownership. Foremanctl does not install
 or manage the TFTP server.
 
+Foremanctl creates `boot/`, `host-config/`, `pxelinux.cfg/`, `grub2/`, and
+`bootloader-universe/pxegrub2/` under the directory. Smart Proxy writes
+provisioning files there, and an independently managed TFTP server reads them.
+
+Foremanctl can also populate `grub2/` and the directory root with the
+PXELinux and GRUB2 legacy bootloader files bundled in the Smart Proxy image,
+so a fresh deployment does not require the administrator to supply them
+manually. Enable each loader independently with `--tftp-pxelinux` (defaults
+to `false`) and `--tftp-grub2` (defaults to `true`). Existing files are never
+overwritten, so administrator-supplied loaders and previously generated
+content are preserved across redeployments. Pass `--tftp-force-refresh` to
+overwrite existing bootloader files with the versions from the Smart Proxy
+image, for example after upgrading to an image with newer bootloaders.
+
 The directory can be local or an NFS mount. For a separate TFTP server, make
 the same files available to that server and configure it to serve them.
 When SELinux is enabled, Foremanctl labels the directory `public_content_rw_t`

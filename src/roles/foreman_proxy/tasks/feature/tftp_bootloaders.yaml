@@ -1,0 +1,104 @@
+---
+- name: Check for existing PXELinux files in TFTP storage
+  ansible.builtin.stat:
+    path: "{{ foreman_proxy_tftp_root }}/{{ item }}"
+  register: foreman_proxy_tftp_pxelinux_stat
+  loop: "{{ foreman_proxy_tftp_pxelinux_files }}"
+  when: foreman_proxy_tftp_pxelinux
+
+- name: Copy PXELinux bootloader files from the Smart Proxy image
+  ansible.builtin.command:
+    argv:
+      - podman
+      - cp
+      - "foreman-proxy:/tftpboot/{{ item.item }}"
+      - "{{ foreman_proxy_tftp_root }}/{{ item.item }}"
+  loop: "{{ foreman_proxy_tftp_pxelinux_stat.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - foreman_proxy_tftp_pxelinux
+    - not item.stat.exists or foreman_proxy_tftp_force_refresh
+  changed_when: true
+
+- name: Check for existing GRUB2 files in TFTP storage
+  ansible.builtin.stat:
+    path: "{{ foreman_proxy_tftp_root }}/grub2/{{ item }}"
+  register: foreman_proxy_tftp_grub2_stat
+  loop: "{{ foreman_proxy_tftp_grub2_files }}"
+  when: foreman_proxy_tftp_grub2
+
+- name: Copy GRUB2 bootloader files from the Smart Proxy image
+  ansible.builtin.command:
+    argv:
+      - podman
+      - cp
+      - "foreman-proxy:/boot/efi/EFI/centos/{{ item.item }}"
+      - "{{ foreman_proxy_tftp_root }}/grub2/{{ item.item }}"
+  loop: "{{ foreman_proxy_tftp_grub2_stat.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - foreman_proxy_tftp_grub2
+    - not item.stat.exists or foreman_proxy_tftp_force_refresh
+  changed_when: true
+
+- name: Check for existing GRUB2 EFI module directory in TFTP storage
+  ansible.builtin.stat:
+    path: "{{ foreman_proxy_tftp_root }}/grub2/x86_64-efi"
+  register: foreman_proxy_tftp_grub2_modules_stat
+  when: foreman_proxy_tftp_grub2
+
+- name: Remove existing GRUB2 EFI module directory for forced refresh
+  ansible.builtin.file:
+    path: "{{ foreman_proxy_tftp_root }}/grub2/x86_64-efi"
+    state: absent
+  when:
+    - foreman_proxy_tftp_grub2
+    - foreman_proxy_tftp_force_refresh
+    - foreman_proxy_tftp_grub2_modules_stat.stat.exists
+
+- name: Copy GRUB2 EFI module directory from the Smart Proxy image
+  ansible.builtin.command:
+    argv:
+      - podman
+      - cp
+      - "foreman-proxy:/usr/lib/grub/x86_64-efi"
+      - "{{ foreman_proxy_tftp_root }}/grub2/x86_64-efi"
+  when:
+    - foreman_proxy_tftp_grub2
+    - not foreman_proxy_tftp_grub2_modules_stat.stat.exists or foreman_proxy_tftp_force_refresh
+  changed_when: true
+
+- name: Check for GRUB2 shim.efi compatibility link in TFTP storage
+  ansible.builtin.stat:
+    path: "{{ foreman_proxy_tftp_root }}/grub2/shim.efi"
+  register: foreman_proxy_tftp_grub2_shim_stat
+  when: foreman_proxy_tftp_grub2
+
+- name: Create GRUB2 shim.efi compatibility link
+  ansible.builtin.file:
+    src: shimx64.efi
+    dest: "{{ foreman_proxy_tftp_root }}/grub2/shim.efi"
+    state: link
+    force: true
+  when:
+    - foreman_proxy_tftp_grub2
+    - not foreman_proxy_tftp_grub2_shim_stat.stat.exists or foreman_proxy_tftp_force_refresh
+
+- name: Set ownership and permissions on copied bootloader files
+  ansible.builtin.file:
+    path: "{{ foreman_proxy_tftp_root }}"
+    state: directory
+    owner: "{{ foreman_proxy_container_uid }}"
+    mode: 'u+rwX,go+rX'
+    recurse: true
+
+- name: Apply SELinux context to copied bootloader files
+  ansible.builtin.command:
+    argv:
+      - restorecon
+      - -RF
+      - "{{ foreman_proxy_tftp_root }}"
+  changed_when: false
+  when: ansible_facts['selinux']['status'] == "enabled"

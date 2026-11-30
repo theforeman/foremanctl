@@ -42,6 +42,21 @@
     owner: "{{ foreman_proxy_container_uid }}"
   when: not foreman_proxy_tftp_root_stat.stat.exists
 
+- name: Create TFTP storage subdirectories
+  ansible.builtin.file:
+    path: "{{ foreman_proxy_tftp_root }}/{{ item }}"
+    state: directory
+    owner: "{{ foreman_proxy_container_uid }}"
+    mode: '0755'
+  loop:
+    - boot
+    - host-config
+    - pxelinux.cfg
+    - grub2
+    - grub2/fonts
+    - grub2/locale
+    - bootloader-universe/pxegrub2
+
 - name: Set TFTP storage ownership and permissions on existing contents
   ansible.builtin.file:
     path: "{{ foreman_proxy_tftp_root }}"

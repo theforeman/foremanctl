@@ -32,6 +32,25 @@ variables:
   foreman_proxy_tftp_servername:
     parameter: --tftp-servername
     help: TFTP server hostname or IP address reachable by booting clients.
+  foreman_proxy_tftp_pxelinux:
+    parameter: --tftp-pxelinux
+    help: >-
+      Install PXELinux bootloader files into --tftp-root. Defaults to false.
+      Existing files are never overwritten.
+    type: Boolean
+  foreman_proxy_tftp_grub2:
+    parameter: --tftp-grub2
+    help: >-
+      Install GRUB2 EFI bootloader and shim files into --tftp-root. Defaults
+      to true. Existing files are never overwritten.
+    type: Boolean
+  foreman_proxy_tftp_force_refresh:
+    parameter: --tftp-force-refresh
+    help: >-
+      Overwrite existing PXELinux/GRUB2 bootloader files in --tftp-root with
+      the versions from the Smart Proxy image. Use after upgrading the image
+      to pick up newer bootloaders. Defaults to false.
+    type: Boolean
 
   # DHCP settings
   foreman_proxy_dhcp_kea_url:
