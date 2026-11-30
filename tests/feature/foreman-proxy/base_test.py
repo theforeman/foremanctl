@@ -14,6 +14,7 @@ def test_foreman_proxy_features(curl_request, proxy_base_url, enabled_features):
     assert cmd.succeeded
     features = json.loads(cmd.stdout)
     assert "logs" in features
+    assert ("openscap" in features) == ("openscap" in enabled_features)
     if 'remote-execution' in enabled_features:
         assert "script" in features
         assert "dynflow" in features
