@@ -39,6 +39,7 @@
       Description=Manages vex-latest.tar.zst for IoP Vulnerability
       After=network-online.target iop-core-gateway.service
       Wants=network-online.target iop-core-gateway.service
+      PartOf=foreman.target
 
       [Service]
       Type=oneshot
@@ -79,3 +80,12 @@
     name: iop-vex-download.path
     enabled: true
     state: started
+
+- name: Link vex download units into foreman.target
+  ansible.builtin.include_role:
+    name: systemd_target
+    tasks_from: link_units
+  vars:
+    systemd_target_link_units:
+      - iop-vex-download.timer
+      - iop-vex-download.path

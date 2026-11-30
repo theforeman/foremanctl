@@ -257,6 +257,12 @@ For internal databases (`--database-mode internal`), the backup verifies that al
 2. Wait for PostgreSQL to fully stop (internal mode only)
 3. Start PostgreSQL in standalone mode for dumps (internal mode only)
 
+Scheduled work is stopped along with the services. Every timer and path unit that
+triggers background jobs (Foreman recurring tasks, Host Inventory cleanup, VMAAS
+sync, and the vulnerability metadata and VEX downloaders) is `PartOf=foreman.target`,
+so stopping the target also stops the trigger and terminates any run already in
+flight. Nothing can fire against the database while it is being dumped.
+
 ### Database Dump
 
 Each database is dumped using `pg_dump`:
@@ -274,6 +280,9 @@ After backup completes (or on failure):
 1. Start `foreman.target` (restores all services)
 
 Services are restored even if the backup fails to avoid leaving the system in a stopped state.
+Timers and path units are enabled into `foreman.target`, so they resume with it. Timers
+configured with `Persistent=true` run any schedule they missed during the backup window
+shortly after services come back.
 
 ## Storage Requirements
 
