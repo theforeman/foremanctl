@@ -78,6 +78,13 @@ ansible:
   hammer: foreman_ansible
   dependencies:
     - remote-execution
+openscap:
+  description: OpenSCAP compliance auditing
+  foreman:
+    plugin_name: foreman_openscap
+  foreman_proxy:
+    plugin_name: openscap
+  hammer: foreman_openscap
 dynflow:
   description: dynflow
   internal: true
