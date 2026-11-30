@@ -104,6 +104,32 @@ def test_foreman_proxy_port(server):
     assert foreman_proxy.port(FOREMAN_PROXY_PORT).is_reachable
 
 
+@pytest.mark.feature('openscap')
+def test_openscap_persistent_storage(server):
+    root = '/var/lib/foreman-proxy/openscap'
+    mounts = json.loads(server.check_output("podman inspect --format '{{json .Mounts}}' foreman-proxy"))
+    assert any(
+        mount['Type'] == 'bind' and mount['Source'] == root and mount['Destination'] == root and mount['RW']
+        for mount in mounts
+    )
+
+    settings = yaml.safe_load(server.check_output(
+        'podman exec foreman-proxy cat /etc/foreman-proxy/settings.d/openscap.yml'
+    ))
+    for setting, directory in {
+        ':spooldir': 'spool',
+        ':reportsdir': 'reports',
+        ':contentdir': 'content',
+        ':tailoring_dir': 'tailoring',
+        ':failed_dir': 'failed',
+        ':corrupted_dir': 'corrupted',
+    }.items():
+        path = f'{root}/{directory}'
+        assert settings[setting] == path
+        assert server.file(path).is_directory
+        assert server.run('podman exec foreman-proxy test -w %s', path).succeeded, f'{path} is not writable by Smart Proxy'
+
+
 @pytest.mark.feature('remote-execution')
 def test_remote_execution_ssh_public_key_comment(server, server_fqdn):
     cmd = server.run(
