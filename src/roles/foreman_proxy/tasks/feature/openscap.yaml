@@ -1,0 +1,27 @@
+---
+- name: Create persistent OpenSCAP storage
+  ansible.builtin.file:
+    path: "/var/lib/foreman-proxy/openscap{{ item }}"
+    state: directory
+    owner: "{{ foreman_proxy_container_uid }}"
+    group: root
+    mode: '0700'
+  loop:
+    - ''
+    - /spool
+    - /reports
+    - /content
+    - /tailoring
+    - /failed
+    - /corrupted
+
+- name: Mount persistent OpenSCAP storage
+  ansible.builtin.copy:
+    dest: /etc/containers/systemd/foreman-proxy.container.d/openscap-volumes.conf
+    content: |
+      [Container]
+      Volume=/var/lib/foreman-proxy/openscap:/var/lib/foreman-proxy/openscap:Z
+    mode: '0644'
+    owner: root
+    group: root
+  notify: Restart Foreman Proxy
