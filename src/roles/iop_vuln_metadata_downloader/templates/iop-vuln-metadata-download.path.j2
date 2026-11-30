@@ -1,5 +1,6 @@
 [Unit]
 Description=Path unit for vulnerability metadata manual file watcher
+PartOf=foreman.target
 
 [Path]
 PathChanged={{ iop_vuln_metadata_downloader_manual_dir }}/cpe-dictionary.xml
@@ -10,4 +11,4 @@ PathChanged={{ iop_vuln_metadata_downloader_manual_dir }}/cvemap.xml
 PathModified={{ iop_vuln_metadata_downloader_manual_dir }}/cvemap.xml
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=multi-user.target foreman.target
