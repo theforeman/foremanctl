@@ -149,6 +149,15 @@ jobs:
             ${{ matrix.database == 'external' && '--database-mode=external' || '' }} \
             ${{ matrix.air_gapped == true && '--add-feature foreman-proxy' || '' }} \
             ${{ matrix.iop == 'enabled' && '--add-feature iop' || '' }}
+      # TEMPORARY: build foreman-proxy from the TFTP bootloader branch until
+      # https://github.com/theforeman/foreman-oci-images/pull/159 is merged and
+      # published. Remove this step once that PR lands and nightly images include
+      # the bootloader RPMs.
+      - name: Build foreman-proxy image with TFTP bootloader support
+        run: |
+          vagrant ssh quadlet -- sudo dnf install -y git podman
+          vagrant ssh quadlet -- sudo git clone -b ls/tftp-bootloaders https://github.com/stejskalleos/foreman-oci-images.git /tmp/foreman-oci-images
+          vagrant ssh quadlet -- sudo podman build -t quay.io/foreman/foreman-proxy:nightly /tmp/foreman-oci-images/images/foreman-proxy
       - name: Run deployment
         run: |
           ./foremanctl deploy \
