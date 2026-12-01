@@ -28,12 +28,32 @@
   loop: "{{ foreman_proxy_tftp_grub2_files }}"
   when: foreman_proxy_tftp_grub2
 
+- name: Determine the OS of the Smart Proxy image
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - foreman-proxy
+      - cat
+      - /etc/os-release
+  register: foreman_proxy_tftp_grub2_image_os_release
+  changed_when: false
+  when: foreman_proxy_tftp_grub2
+
+# RHEL's GRUB2 EFI package installs under EFI/redhat rather than EFI/rhel.
+- name: Set the GRUB2 EFI vendor directory name
+  ansible.builtin.set_fact:
+    foreman_proxy_tftp_grub2_efi_vendor: >-
+      {{ 'redhat' if foreman_proxy_tftp_grub2_image_os_release.stdout is search('^ID="?rhel"?$', multiline=True)
+         else 'centos' }}
+  when: foreman_proxy_tftp_grub2
+
 - name: Copy GRUB2 bootloader files from the Smart Proxy image
   ansible.builtin.command:
     argv:
       - podman
       - cp
-      - "foreman-proxy:/boot/efi/EFI/centos/{{ item.item }}"
+      - "foreman-proxy:/boot/efi/EFI/{{ foreman_proxy_tftp_grub2_efi_vendor }}/{{ item.item }}"
       - "{{ foreman_proxy_tftp_root }}/grub2/{{ item.item }}"
   loop: "{{ foreman_proxy_tftp_grub2_stat.results }}"
   loop_control:
