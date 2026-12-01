@@ -146,9 +146,10 @@ There are multiple use cases from the users perspective that dictate what parame
 
 | Parameter | Description |
 | ----------| ----------- |
-| `--tftp-pxelinux` | Install PXELinux bootloader files into `--tftp-root`. Defaults to `false`. Existing files are never overwritten. |
-| `--tftp-grub2` | Install GRUB2 EFI bootloader and shim files into `--tftp-root`. Defaults to `true`. Existing files are never overwritten. |
-| `--tftp-force-refresh` | Overwrite existing PXELinux/GRUB2 bootloader files in `--tftp-root` with the versions from the Smart Proxy image. Defaults to `false`. |
+| `--tftp-pxelinux` | Flag. When present, install PXELinux bootloader files into `--tftp-root`. Disabled by default. Existing files are never overwritten. |
+| `--tftp-grub2` | Flag. Enable installing GRUB2 EFI bootloader and shim files into `--tftp-root`. Enabled by default. Existing files are never overwritten. |
+| `--no-tftp-grub2` | Flag. Disable installing GRUB2 EFI bootloader and shim files. |
+| `--tftp-force-refresh` | Flag. When present, overwrite existing PXELinux/GRUB2 bootloader files in `--tftp-root` with the versions from the Smart Proxy image. |
 
 ### Mapped
 

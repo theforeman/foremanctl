@@ -37,20 +37,25 @@ variables:
     help: >-
       Install PXELinux bootloader files into --tftp-root. Defaults to false.
       Existing files are never overwritten.
-    type: Boolean
+    action: store_true
   foreman_proxy_tftp_grub2:
     parameter: --tftp-grub2
     help: >-
-      Install GRUB2 EFI bootloader and shim files into --tftp-root. Defaults
-      to true. Existing files are never overwritten.
-    type: Boolean
+      Install GRUB2 EFI bootloader and shim files into --tftp-root. Enabled by
+      default. Existing files are never overwritten.
+    action: store_true
+  foreman_proxy_tftp_no_grub2:
+    parameter: --no-tftp-grub2
+    help: Disable installing GRUB2 EFI bootloader and shim files.
+    action: store_false
+    dest: foreman_proxy_tftp_grub2
   foreman_proxy_tftp_force_refresh:
     parameter: --tftp-force-refresh
     help: >-
       Overwrite existing PXELinux/GRUB2 bootloader files in --tftp-root with
       the versions from the Smart Proxy image. Use after upgrading the image
-      to pick up newer bootloaders. Defaults to false.
-    type: Boolean
+      to pick up newer bootloaders.
+    action: store_true
     persist: false
 
   # DHCP settings

@@ -14,12 +14,13 @@ provisioning files there, and an independently managed TFTP server reads them.
 Foremanctl can also populate `grub2/` and the directory root with the
 PXELinux and GRUB2 EFI bootloader files bundled in the Smart Proxy image,
 so a fresh deployment does not require the administrator to supply them
-manually. Enable each loader independently with `--tftp-pxelinux` (defaults
-to `false`) and `--tftp-grub2` (defaults to `true`). Existing files are never
-overwritten, so administrator-supplied loaders and previously generated
-content are preserved across redeployments. Pass `--tftp-force-refresh` to
-overwrite existing bootloader files with the versions from the Smart Proxy
-image, for example after upgrading to an image with newer bootloaders.
+manually. Enable PXELinux with `--tftp-pxelinux` (disabled by default). GRUB2
+is enabled by default; pass `--no-tftp-grub2` to disable it, or
+`--tftp-grub2` to explicitly enable it. Existing files are never overwritten,
+so administrator-supplied loaders and previously generated content are
+preserved across redeployments. Pass `--tftp-force-refresh` to overwrite
+existing bootloader files with the versions from the Smart Proxy image, for
+example after upgrading to an image with newer bootloaders.
 
 The directory can be local or an NFS mount. For a separate TFTP server, make
 the same files available to that server and configure it to serve them.
