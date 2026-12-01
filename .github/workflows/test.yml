@@ -188,6 +188,9 @@ jobs:
             --add-feature webhooks \
             --add-feature tftp \
             --tftp-servername quadlet.example.com \
+            --tftp-pxelinux \
+            --tftp-grub2 \
+            --tftp-force-refresh \
             ${{ matrix.box == 'centos/stream10' && matrix.database == 'internal' && '--add-feature dhcp --foreman-proxy-dhcp-kea-url http://127.0.0.1:18000' || '' }} \
             ${{ matrix.iop == 'enabled' && '--add-feature iop' || '' }}
       - name: Run tests
@@ -518,6 +521,15 @@ jobs:
       - name: Remove old parameters, but keep certificates_source for tests
         run: |
           echo "certificates_source: ${{ matrix.certificate_source }}" > .var/lib/foremanctl/parameters.yaml
+      # TEMPORARY: build foreman-proxy from the TFTP bootloader branch until
+      # https://github.com/theforeman/foreman-oci-images/pull/159 is merged and
+      # published. Remove this step once that PR lands and nightly images include
+      # the bootloader RPMs.
+      - name: Build foreman-proxy image with TFTP bootloader support
+        run: |
+          vagrant ssh proxy -- sudo dnf install -y git podman
+          vagrant ssh proxy -- sudo git clone -b ls/tftp-bootloaders https://github.com/stejskalleos/foreman-oci-images.git /tmp/foreman-oci-images
+          vagrant ssh proxy -- sudo podman build -t quay.io/foreman/foreman-proxy:nightly /tmp/foreman-oci-images/images/foreman-proxy
       - name: Deploy content proxy
         run: |
           ./foremanctl deploy-proxy \
@@ -531,7 +543,10 @@ jobs:
             --add-feature bmc \
             --add-feature tftp \
             --tftp-root /srv/tftp \
-            --tftp-servername proxy.example.com
+            --tftp-servername proxy.example.com \
+            --tftp-pxelinux \
+            --tftp-grub2 \
+            --tftp-force-refresh
       - name: Run tests
         run: |
           ./forge test --pytest-args="--server-hostname=proxy --featureset=proxy"
