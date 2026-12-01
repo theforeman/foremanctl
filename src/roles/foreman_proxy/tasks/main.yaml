@@ -80,12 +80,12 @@
 - name: Warn about TFTP bootloader options without the TFTP feature
   ansible.builtin.debug:
     msg: >-
-      --tftp-pxelinux, --tftp-grub2, and --tftp-force-refresh have no effect
-      because the tftp feature is not enabled. Enable it with
-      --add-feature=tftp to install bootloader files.
+      --tftp-pxelinux and --tftp-force-refresh have no effect because the
+      tftp feature is not enabled. Enable it with --add-feature=tftp to
+      install bootloader files.
   when:
     - not (enabled_features | has_feature('tftp'))
-    - foreman_proxy_tftp_pxelinux or foreman_proxy_tftp_grub2 or foreman_proxy_tftp_force_refresh
+    - foreman_proxy_tftp_pxelinux or foreman_proxy_tftp_force_refresh
 
 - name: Warn about TFTP force refresh without a bootloader enabled
   ansible.builtin.debug:
@@ -98,10 +98,6 @@
     - not foreman_proxy_tftp_pxelinux
     - not foreman_proxy_tftp_grub2
 
-- name: Install TFTP bootloader files
-  ansible.builtin.include_tasks: feature/tftp_bootloaders.yaml
-  when: enabled_features | has_feature('tftp')
-
 - name: Register Foreman Proxy to Foreman
   theforeman.foreman.smart_proxy:
     name: "{{ foreman_proxy_name }}"
@@ -113,3 +109,7 @@
 
 - name: Flush handlers to restart services
   ansible.builtin.meta: flush_handlers
+
+- name: Install TFTP bootloader files
+  ansible.builtin.include_tasks: feature/tftp_bootloaders.yaml
+  when: enabled_features | has_feature('tftp')

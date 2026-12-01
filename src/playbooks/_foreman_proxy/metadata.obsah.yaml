@@ -51,6 +51,7 @@ variables:
       the versions from the Smart Proxy image. Use after upgrading the image
       to pick up newer bootloaders. Defaults to false.
     type: Boolean
+    persist: false
 
   # DHCP settings
   foreman_proxy_dhcp_kea_url:

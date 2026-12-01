@@ -12,7 +12,7 @@ Foremanctl creates `boot/`, `host-config/`, `pxelinux.cfg/`, `grub2/`, and
 provisioning files there, and an independently managed TFTP server reads them.
 
 Foremanctl can also populate `grub2/` and the directory root with the
-PXELinux and GRUB2 legacy bootloader files bundled in the Smart Proxy image,
+PXELinux and GRUB2 EFI bootloader files bundled in the Smart Proxy image,
 so a fresh deployment does not require the administrator to supply them
 manually. Enable each loader independently with `--tftp-pxelinux` (defaults
 to `false`) and `--tftp-grub2` (defaults to `true`). Existing files are never
