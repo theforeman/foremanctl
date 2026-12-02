@@ -43,6 +43,21 @@
         msg: "{{ check_database_index_database }} database index check: PASSED"
 
   rescue:
-    - name: "Report database index check FAILED: {{ check_database_index_database }}"
-      ansible.builtin.debug:
-        msg: "{{ check_database_index_database }} database index check: FAILED - indexes may be corrupted"
+    - name: "Fail database index check: {{ check_database_index_database }}"
+      vars:
+        # community.postgresql includes the full SQL and a "query list" tail in msg;
+        # strip both so the user-facing error stays readable.
+        _check_database_index_details: >-
+          {{
+            ansible_failed_result.msg
+            | default('')
+            | regex_replace('(?is)\\s*query:.*$', '')
+            | regex_replace('(?is)\\s*query list:.*$', '')
+            | trim
+          }}
+      ansible.builtin.fail:
+        msg: >-
+          The {{ check_database_index_database }} database index check (amcheck) failed.
+          The database contains corrupted indexes or inconsistent data.
+          Fix the corruption (for example with REINDEX) and run the command again.
+          Details: {{ _check_database_index_details }}
