@@ -98,3 +98,6 @@ constraints:
   required_together:
     - [foreman_proxy_dhcp_infoblox_username, foreman_proxy_dhcp_infoblox_password]
     - [foreman_proxy_dns_infoblox_dns_server, foreman_proxy_dns_infoblox_username, foreman_proxy_dns_infoblox_password]
+  required_in_list:
+    - [features, dhcp-infoblox, [foreman_proxy_dhcp_infoblox_username, foreman_proxy_dhcp_infoblox_password]]
+    - [features, dns-infoblox, [foreman_proxy_dns_infoblox_dns_server, foreman_proxy_dns_infoblox_username, foreman_proxy_dns_infoblox_password]]

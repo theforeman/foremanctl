@@ -24,3 +24,16 @@
       These features cannot be enabled together.
   vars:
     found_conflicts: "{{ enabled_features | conflicting_features }}"
+
+- name: Validate Infoblox DHCP record type when DHCP and DNS are both Infoblox-managed
+  ansible.builtin.assert:
+    that:
+      - foreman_proxy_dhcp_infoblox_record_type != 'host'
+    fail_msg: |
+      ERROR: --dhcp-infoblox-record-type=host cannot be used together with --add-feature dns-infoblox.
+
+      When Infoblox manages both DHCP and DNS, only the 'fixedaddress' record type is supported;
+      'host' causes DNS record conflicts and can prevent host renames.
+  when:
+    - enabled_features | has_feature('dhcp-infoblox')
+    - enabled_features | has_feature('dns-infoblox')
