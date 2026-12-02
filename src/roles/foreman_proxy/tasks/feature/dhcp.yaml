@@ -19,3 +19,45 @@
   notify:
     - Restart Foreman Proxy
     - Refresh Foreman Proxy
+
+- name: Create secret for the Kea DHCP API CA certificate
+  containers.podman.podman_secret:
+    state: present
+    name: foreman-proxy-dhcp-kea-ca-cert
+    path: "{{ foreman_proxy_dhcp_kea_ca_certificate }}"
+  when: foreman_proxy_dhcp_kea_ca_certificate
+  notify:
+    - Restart Foreman Proxy
+    - Refresh Foreman Proxy
+
+- name: Mount the Kea DHCP API CA certificate
+  ansible.builtin.copy:
+    dest: /etc/containers/systemd/foreman-proxy.container.d/dhcp-kea-ca-cert.conf
+    content: |
+      [Container]
+      Secret=foreman-proxy-dhcp-kea-ca-cert,type=mount,target=/etc/foreman-proxy/dhcp_kea_ca.pem
+    mode: '0644'
+    owner: root
+    group: root
+  when: foreman_proxy_dhcp_kea_ca_certificate
+  notify:
+    - Restart Foreman Proxy
+    - Refresh Foreman Proxy
+
+- name: Remove the Kea DHCP API CA certificate mount
+  ansible.builtin.file:
+    path: /etc/containers/systemd/foreman-proxy.container.d/dhcp-kea-ca-cert.conf
+    state: absent
+  when: not foreman_proxy_dhcp_kea_ca_certificate
+  notify:
+    - Restart Foreman Proxy
+    - Refresh Foreman Proxy
+
+- name: Remove the Kea DHCP API CA certificate secret
+  containers.podman.podman_secret:
+    state: absent
+    name: foreman-proxy-dhcp-kea-ca-cert
+  when: not foreman_proxy_dhcp_kea_ca_certificate
+  notify:
+    - Restart Foreman Proxy
+    - Refresh Foreman Proxy

@@ -50,6 +50,12 @@ variables:
   foreman_proxy_dhcp_kea_http_timeout:
     parameter: --foreman-proxy-dhcp-kea-http-timeout
     help: "HTTP connect/read timeout for Kea API requests (default: 5 seconds)"
+  foreman_proxy_dhcp_kea_ca_certificate:
+    parameter: --foreman-proxy-dhcp-kea-ca-certificate
+    help: >-
+      Path to a CA certificate to trust when connecting to the Kea API over
+      HTTPS, for Kea API endpoints signed by a private/internal CA.
+    type: AbsolutePath
   foreman_proxy_dhcp_subnets:
     parameter: --foreman-proxy-dhcp-subnets
     help: Restrict DHCP management to specific subnets (CIDR format)
