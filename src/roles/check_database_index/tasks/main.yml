@@ -45,12 +45,13 @@
   rescue:
     - name: "Fail database index check: {{ check_database_index_database }}"
       vars:
-        # community.postgresql includes the full SQL and a "query list" tail in msg;
-        # strip both so the user-facing error stays readable.
+        # community.postgresql includes a "Cannot execute SQL ..." prefix plus the full
+        # SQL and a "query list" tail in msg; strip those so the user-facing error stays readable.
         _check_database_index_details: >-
           {{
             ansible_failed_result.msg
             | default('')
+            | regex_replace("(?is)^Cannot execute SQL '.*?' None:\\s*", '')
             | regex_replace('(?is)\\s*query:.*$', '')
             | regex_replace('(?is)\\s*query list:.*$', '')
             | trim
@@ -58,6 +59,7 @@
       ansible.builtin.fail:
         msg: >-
           The {{ check_database_index_database }} database index check (amcheck) failed.
-          The database contains corrupted indexes or inconsistent data.
-          Fix the corruption (for example with REINDEX) and run the command again.
+          This can indicate corrupted indexes or inconsistent data.
+          Review the details below and fix the underlying problem
+          (for example with REINDEX if indexes are corrupted), then run the command again.
           Details: {{ _check_database_index_details }}
