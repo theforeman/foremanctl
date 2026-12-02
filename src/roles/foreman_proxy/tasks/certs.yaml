@@ -46,3 +46,11 @@
     path: "{{ client_key }}"
   notify:
     - Restart Foreman Proxy
+
+- name: Create the podman secret for the trusted CA bundle
+  containers.podman.podman_secret:
+    state: present
+    name: foreman-proxy-trusted-ca-bundle
+    path: "{{ trusted_ca_bundle_path }}"
+  notify:
+    - Restart Foreman Proxy

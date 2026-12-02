@@ -1,0 +1,35 @@
+---
+- name: Install requested trusted CA certificates
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', item) }}"
+    dest: "/etc/pki/ca-trust/source/anchors/foremanctl-{{ item | basename }}"
+    mode: '0644'
+    owner: root
+    group: root
+  loop: "{{ trusted_ca_certificates }}"
+  register: _trusted_ca_anchors
+
+- name: Discover previously installed foremanctl-managed CA anchors
+  ansible.builtin.find:
+    paths: /etc/pki/ca-trust/source/anchors
+    patterns: 'foremanctl-*'
+  register: _trusted_ca_existing_anchors
+
+- name: Remove trusted CA certificates no longer requested
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ _trusted_ca_existing_anchors.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when: >-
+    (item.path | basename) not in
+    (trusted_ca_certificates | map('basename') | map('regex_replace', '^', 'foremanctl-') | list)
+  register: _trusted_ca_anchor_removals
+
+- name: Refresh the system CA trust store
+  ansible.builtin.command: update-ca-trust extract
+  changed_when: true
+  when: >-
+    (_trusted_ca_anchors.results | selectattr('changed') | list | length > 0)
+    or (_trusted_ca_anchor_removals.results | selectattr('changed') | list | length > 0)

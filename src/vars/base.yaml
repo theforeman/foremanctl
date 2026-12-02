@@ -1,4 +1,6 @@
 ---
+trusted_ca_bundle_path: /etc/pki/tls/certs/ca-bundle.crt
+
 certificates_hostnames:
   - "{{ ansible_facts['fqdn'] }}"
   - candlepin

@@ -21,4 +21,5 @@ include:
   - _flavor_features
   - _flavors/foreman-proxy-content
   - _server_aliases
+  - _trusted_ca
   - _vendor_overrides/deploy-proxy

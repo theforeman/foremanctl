@@ -1,0 +1,18 @@
+---
+variables:
+  trusted_ca_certificates:
+    help: >-
+      Path to an additional CA certificate to trust, on the host and inside the
+      Foreman and Foreman Proxy containers (e.g. for Infoblox, BMC/Redfish, or
+      other internally-signed backend services). Can be specified multiple times.
+    parameter: --trusted-ca-certificate
+    type: AbsolutePath
+    action: append_unique
+  remove_trusted_ca_certificates:
+    help: >-
+      Remove a CA certificate from the persisted trusted CA list (same format as
+      --trusted-ca-certificate). Can be specified multiple times.
+    parameter: --trusted-ca-certificate-remove
+    type: AbsolutePath
+    action: remove
+    dest: trusted_ca_certificates

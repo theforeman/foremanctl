@@ -19,6 +19,7 @@
     - role: checks
       vars:
         checks_databases: "{{ all_databases }}"
+    - role: trusted_ca
     - role: certificates
     - role: certificate_checks
       vars:

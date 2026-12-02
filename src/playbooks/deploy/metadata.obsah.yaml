@@ -31,4 +31,5 @@ include:
   - _network
   - _flavor_features
   - _flavors/katello
+  - _trusted_ca
   - _vendor_overrides/deploy

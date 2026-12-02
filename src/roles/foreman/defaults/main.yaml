@@ -76,6 +76,7 @@ foreman_secrets:
   - 'foreman-client-key,type=mount,target=/etc/foreman/client_key.pem'
   - 'foreman-db-ca,type=mount,target={{ foreman_database_ssl_ca_path }}'
   - 'foreman-dynflow-redis-url,type=env,target=DYNFLOW_REDIS_URL'
+  - 'foreman-trusted-ca-bundle,type=mount,target={{ trusted_ca_bundle_path }}'
 
 foreman_dynflow_extra_secrets:
   - 'foreman-dynflow-worker-hosts-queue-yaml,type=mount,target=/etc/foreman/dynflow/worker-hosts-queue.yml'

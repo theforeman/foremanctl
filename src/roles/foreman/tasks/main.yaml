@@ -108,6 +108,15 @@
     - Restart foreman
     - Restart dynflow-sidekiq@
 
+- name: Create the podman secret for the trusted CA bundle
+  containers.podman.podman_secret:
+    state: present
+    name: foreman-trusted-ca-bundle
+    path: "{{ trusted_ca_bundle_path }}"
+  notify:
+    - Restart foreman
+    - Restart dynflow-sidekiq@
+
 - name: Deploy Foreman socket
   ansible.builtin.template:
     src: foreman.socket.j2

@@ -267,6 +267,34 @@ When using the internal CA only, `server-ca.crt` and `ca.crt` are identical. Whe
 
 For a Foreman Proxy deployment, the server certificate and key identify the proxy's HTTPS listener, while the client certificate and key identify the proxy when it connects to Foreman. The proxy uses `ca.crt` to verify client certificates presented to its listener and `server-ca.crt` to verify Foreman's server certificate. `ca-bundle.crt` is included in the tarball, but current Foreman Proxy settings use the two CA files separately. The OAuth files authenticate the proxy to the Foreman API.
 
+### Trusted CA Certificates
+
+The certificate sources above control the certificates Foreman *presents*. Separately, `--trusted-ca-certificate` controls what Foreman and Foreman Proxy *trust* when they connect out to other services.
+
+This is needed for integrations where a backend's TLS certificate is signed by an internal/private CA that isn't in the public trust store baked into the container images, for example:
+
+- Infoblox or Kea DHCP/DNS providers
+- BMC/Redfish power management
+- VMware, GCE, Azure RM, or other compute resources configured in Foreman
+- Webhooks or any other outbound HTTPS integration
+
+```bash
+# Trust an internal CA for outbound connections from Foreman/Foreman Proxy
+foremanctl deploy --trusted-ca-certificate /path/to/internal-ca.crt
+
+# Trust multiple CAs
+foremanctl deploy \
+  --trusted-ca-certificate /path/to/internal-ca.crt \
+  --trusted-ca-certificate /path/to/another-ca.crt
+
+# Remove a previously trusted CA
+foremanctl deploy --trusted-ca-certificate-remove /path/to/internal-ca.crt
+```
+
+The certificate(s) are added to the host's system trust store (`update-ca-trust`) and the resulting bundle is mounted into the Foreman and Foreman Proxy containers, replacing their baked-in CA bundle. Values persist across deployments, so the flag only needs to be passed once per certificate.
+
+`--trusted-ca-certificate-remove` must be given the exact same path string that was originally passed to `--trusted-ca-certificate` (no normalization is done, so a different-but-equivalent path, e.g. relative vs. absolute or a symlink vs. its target, will not match). The certificate also isn't untrusted immediately — removal from the persisted list takes effect on the next `foremanctl deploy` (or `deploy-proxy`) run, which is when the host anchor is deleted, the trust store is regenerated, and the container bundle is updated.
+
 ### Current Limitations
 
 - Uses the same lifetime for both client and server certificates
