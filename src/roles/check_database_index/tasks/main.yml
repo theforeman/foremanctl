@@ -53,7 +53,7 @@
             | default('')
             | regex_replace("(?is)^Cannot execute SQL '.*?' None:\\s*", '')
             | regex_replace('(?is)\\s*query:.*$', '')
-            | regex_replace('(?is)\\s*query list:.*$', '')
+            | regex_replace('(?is)\\s*,?\\s*query list:.*$', '')
             | trim
           }}
       ansible.builtin.fail:
