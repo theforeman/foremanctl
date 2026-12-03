@@ -25,6 +25,27 @@
   vars:
     found_conflicts: "{{ enabled_features | conflicting_features }}"
 
+- name: Validate Infoblox DHCP credentials are not empty
+  ansible.builtin.assert:
+    that:
+      - foreman_proxy_dhcp_infoblox_username | default('') | trim | length > 0
+      - foreman_proxy_dhcp_infoblox_password | default('') | trim | length > 0
+    fail_msg: |
+      ERROR: --dhcp-infoblox-username and --dhcp-infoblox-password must not be empty when --add-feature dhcp-infoblox is used.
+  when:
+    - enabled_features | has_feature('dhcp-infoblox')
+
+- name: Validate Infoblox DNS credentials are not empty
+  ansible.builtin.assert:
+    that:
+      - foreman_proxy_dns_infoblox_dns_server | default('') | trim | length > 0
+      - foreman_proxy_dns_infoblox_username | default('') | trim | length > 0
+      - foreman_proxy_dns_infoblox_password | default('') | trim | length > 0
+    fail_msg: |
+      ERROR: --dns-infoblox-dns-server, --dns-infoblox-username and --dns-infoblox-password must not be empty when --add-feature dns-infoblox is used.
+  when:
+    - enabled_features | has_feature('dns-infoblox')
+
 - name: Validate Infoblox DHCP record type when DHCP and DNS are both Infoblox-managed
   ansible.builtin.assert:
     that:
