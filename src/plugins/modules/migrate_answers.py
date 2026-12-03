@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 
+import os
+
 import yaml
 from ansible.module_utils.basic import AnsibleModule
 
@@ -112,6 +114,14 @@ def resolve_tuning_from_scenario(scenario_file=LAST_SCENARIO_YAML):
     return scenario_data.get(':facts', {}).get('tuning', 'default')
 
 
+def resolve_flavor_from_scenario(scenario_file=LAST_SCENARIO_YAML):
+    """Find the flavor based on the target of the last scenario link"""
+
+    flavor = os.path.basename(os.readlink(scenario_file)).removesuffix('.yaml')
+
+    return flavor
+
+
 def load_answer_file(file_path):
     """Load and parse YAML answer file."""
     with open(file_path, 'r') as f:
@@ -170,7 +180,7 @@ def flatten_nested_dict(nested_dict, parent_key=''):
     return dict(items)
 
 
-def apply_mappings(old_config, old_tuning='default'):
+def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
     """
     Transform old config to new format using mapping table.
 
@@ -223,6 +233,8 @@ def apply_mappings(old_config, old_tuning='default'):
 
     if old_tuning != 'default':
         result['tuning'] = old_tuning
+
+    result['flavor'] = old_scenario
 
     if flat_config.get(('foreman_proxy', 'tftp_managed')) is True:
         warnings.append(
@@ -277,7 +289,9 @@ def run_module():
 
         old_tuning = resolve_tuning_from_scenario()
 
-        migration_result = apply_mappings(old_config, old_tuning)
+        old_scenario = resolve_flavor_from_scenario()
+
+        migration_result = apply_mappings(old_config, old_tuning, old_scenario)
 
         result['mapped_count'] = len(migration_result['mapped'])
         result['unmappable_count'] = len(migration_result['unmappable'])
