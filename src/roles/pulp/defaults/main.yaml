@@ -30,6 +30,12 @@ pulp_pulp_url: "http://{{ pulp_name }}:24817"
 # Pulp's own hostnames accepted in HTTP Host headers (Django ALLOWED_HOSTS).
 pulp_allowed_hosts: "{{ [pulp_name, 'localhost'] + (server_aliases | default([])) }}"
 
+pulp_cli_package: python3.12-pulp-cli
+pulp_cli_base_url: "https://{{ ansible_facts['fqdn'] }}"
+pulp_cli_ca_certificate: "{{ pulp_foreman_ca_certificate }}"
+pulp_cli_client_certificate: "{{ client_certificate }}"
+pulp_cli_client_key: "{{ client_key }}"
+
 pulp_enable_analytics: false
 pulp_mirror: false
 pulp_register_foreman_proxy: true
