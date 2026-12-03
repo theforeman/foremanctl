@@ -22,6 +22,22 @@ def map_tftp_feature(value):
     raise ValueError(f"Invalid foreman_proxy::tftp value: {value!r}; expected a boolean")
 
 
+def map_dhcp_provider_feature(value):
+    """Represent an installer DHCP provider as a foremanctl feature, when one exists."""
+    if value is None:
+        return None
+
+    return ['dhcp-infoblox'] if value == 'infoblox' else []
+
+
+def map_dns_provider_feature(value):
+    """Represent an installer DNS provider as a foremanctl feature, when one exists."""
+    if value is None:
+        return None
+
+    return ['dns-infoblox'] if value == 'infoblox' else []
+
+
 PARAMETER_MAP = {
     # Database configuration
     ('foreman', 'db_host'): 'database_host',
@@ -72,6 +88,21 @@ PARAMETER_MAP = {
     ('foreman_proxy', 'tftp_root'): 'foreman_proxy_tftp_root',
     ('foreman_proxy', 'tftp_servername'): 'foreman_proxy_tftp_servername',
     ('foreman_proxy', 'tftp_managed'): 'IGNORE',
+
+    # DHCP / DNS Infoblox providers
+    ('foreman_proxy', 'dhcp_server'): 'foreman_proxy_dhcp_server',
+    ('foreman_proxy', 'dhcp_provider'): ('features', map_dhcp_provider_feature),
+    ('foreman_proxy', 'dns_provider'): ('features', map_dns_provider_feature),
+    ('foreman_proxy::plugin::dhcp::infoblox', 'username'): 'foreman_proxy_dhcp_infoblox_username',
+    ('foreman_proxy::plugin::dhcp::infoblox', 'password'): 'foreman_proxy_dhcp_infoblox_password',
+    ('foreman_proxy::plugin::dhcp::infoblox', 'dns_view'): 'foreman_proxy_dhcp_infoblox_dns_view',
+    ('foreman_proxy::plugin::dhcp::infoblox', 'network_view'): 'foreman_proxy_dhcp_infoblox_network_view',
+    ('foreman_proxy::plugin::dhcp::infoblox', 'record_type'): 'foreman_proxy_dhcp_infoblox_record_type',
+    ('foreman_proxy::plugin::dhcp::infoblox', 'used_ips_search_type'): 'foreman_proxy_dhcp_infoblox_used_ips_search_type',
+    ('foreman_proxy::plugin::dns::infoblox', 'dns_server'): 'foreman_proxy_dns_infoblox_dns_server',
+    ('foreman_proxy::plugin::dns::infoblox', 'username'): 'foreman_proxy_dns_infoblox_username',
+    ('foreman_proxy::plugin::dns::infoblox', 'password'): 'foreman_proxy_dns_infoblox_password',
+    ('foreman_proxy::plugin::dns::infoblox', 'dns_view'): 'foreman_proxy_dns_infoblox_dns_view',
 
     # TODO: Add more mappings as discovered
 }
