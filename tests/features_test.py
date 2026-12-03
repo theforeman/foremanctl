@@ -74,6 +74,9 @@ def test_foremanctl_features(available_features):
 
     assert result.returncode == 0
 
+    listed_features = {line.split(maxsplit=1)[0] for line in result.stdout.splitlines()[1:] if line.strip()}
+    assert 'openscap' in listed_features
+
     for noise in ['PLAY [', 'TASK [', 'ok:', 'changed:', 'PLAY RECAP']:
         assert noise not in result.stdout, f"Ansible output not suppressed: found '{noise}'"
 

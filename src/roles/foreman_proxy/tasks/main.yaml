@@ -67,6 +67,13 @@
   loop_control:
     loop_var: feature_name
 
+- name: Remove OpenSCAP mount when the plugin is disabled
+  ansible.builtin.file:
+    path: /etc/containers/systemd/foreman-proxy.container.d/openscap-volumes.conf
+    state: absent
+  when: "'openscap' not in foreman_proxy_features"
+  notify: Restart Foreman Proxy
+
 - name: Run daemon reload to make Quadlet create the service files
   ansible.builtin.systemd:
     daemon_reload: true
