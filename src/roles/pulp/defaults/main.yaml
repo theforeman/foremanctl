@@ -104,6 +104,11 @@ pulp_settings_other_env:
 
 pulp_settings_env: "{{ pulp_settings_database_env | ansible.builtin.combine(pulp_settings_other_env) }}"
 
+# ML-DSA client certificates are forwarded to Pulp in an HTTP header that exceeds
+# Gunicorn's default limit_request_field_size (8190 bytes), causing HTTP 431. Raise
+# the limit so non-RSA (ML-DSA) deployments work.
+pulp_gunicorn_cmd_args: "--limit-request-field_size=32768"
+
 pulp_all_services: "{{ ['pulp-api', 'pulp-content'] + pulp_worker_services }}"
 pulp_worker_services: >-
   {{

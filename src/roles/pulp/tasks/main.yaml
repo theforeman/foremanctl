@@ -230,7 +230,7 @@
       - 'pulp-db-ca,type=mount,target={{ pulp_database_ssl_ca_path }}'
       - 'pulp-django-secret-key,type=env,target=PULP_SECRET_KEY'
       - 'pulp-redis-url,type=env,target=PULP_REDIS_URL'
-    env: "{{ pulp_settings_env }}"
+    env: "{{ pulp_settings_env | combine({'GUNICORN_CMD_ARGS': pulp_gunicorn_cmd_args}) }}"
     quadlet_options:
       - "HttpProxy=false"
       - |
@@ -272,7 +272,7 @@
       - 'pulp-db-ca,type=mount,target={{ pulp_database_ssl_ca_path }}'
       - 'pulp-django-secret-key,type=env,target=PULP_SECRET_KEY'
       - 'pulp-redis-url,type=env,target=PULP_REDIS_URL'
-    env: "{{ pulp_settings_env }}"
+    env: "{{ pulp_settings_env | combine({'GUNICORN_CMD_ARGS': pulp_gunicorn_cmd_args}) }}"
     quadlet_options:
       - "HttpProxy=false"
       - |
