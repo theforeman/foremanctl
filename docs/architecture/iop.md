@@ -81,6 +81,10 @@ graph TB
     VulnMeta -- "mTLS<br/>127.0.0.1:24443" --> GatewayAPI
 ```
 
+### API Request Forwarding
+
+The RH Cloud plugin resolves the caller's organization from the session or the `organization_id` query parameter, checks permissions, and forwards requests to the IoP gateway over mTLS. The selected organization's label becomes the Insights `org_id`. See [Selecting an Organization in the IoP handbook](https://vkrizan.github.io/foreman-iop-handbook/architecture/gateway.html#selecting-an-organization) for the request flow and organization identity details.
+
 ### Data Flow
 
 The core pipeline processes host data through an event-driven architecture using Kafka as the message broker:
