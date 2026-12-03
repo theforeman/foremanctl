@@ -142,6 +142,20 @@ There are multiple use cases from the users perspective that dictate what parame
 
 ## Smart Proxy
 
+### New
+
+| Parameter | Description |
+| ----------| ----------- |
+| `--add-feature dhcp` | Enable the DHCP feature on Smart Proxy |
+| `--foreman-proxy-dhcp-provider=kea` | Selects the Kea DHCP provider (built into Smart Proxy core) |
+| `--foreman-proxy-dhcp-kea-url` | Kea DHCP HTTP API URL (e.g., `http://kea.example.com`) |
+| `--foreman-proxy-dhcp-kea-username` | HTTP Basic Auth username for the Kea API |
+| `--foreman-proxy-dhcp-kea-password` | HTTP Basic Auth password for the Kea API |
+| `--foreman-proxy-dhcp-kea-verify-ssl` | Verify SSL certificates when connecting to Kea. Defaults to `true`. |
+| `--foreman-proxy-dhcp-kea-http-timeout` | HTTP connect/read timeout for Kea API requests, in seconds. Defaults to `5`. |
+| `--foreman-proxy-dhcp-kea-ca-certificate` | Path to a CA certificate to trust when connecting to the Kea API over HTTPS, for Kea API endpoints signed by a private/internal CA. |
+| `--foreman-proxy-dhcp-subnets` | Restrict DHCP management to specific subnets (CIDR format) |
+
 ### Mapped
 
 | Parameter | Description | foreman-installer Parameters |
@@ -170,6 +184,8 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-proxy-oauth-consumer-secret` | OAuth consumer secret for Smart Proxy | Not required(Managed automatically via auth bundle) |
 | `--foreman-proxy-templates-listen-on` | Templates proxy to listen on https, http, or both | No longer supported |
 | `--foreman-proxy-tftp-managed` | Manage the TFTP daemon | TFTP daemon management is unsupported; keep the existing service independently managed |
+| `--foreman-proxy-dhcp` | Enables DHCP feature in smart-proxy | Superseded by `--add-feature dhcp` |
+| `--foreman-proxy-dhcp-provider` | Selects the DHCP provider | Superseded by `--foreman-proxy-dhcp-provider=kea` |
 
 ### Undetermined
 
@@ -178,9 +194,6 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-proxy-fqdn` | FQDN of the foreman proxy | foreman_proxy | fqdn |
 | `--foreman-proxy-register-in-foreman` | | foreman_proxy | register_in_foreman |
 | `--foreman-proxy-trusted-hosts` | | foreman_proxy | trusted_hosts |
-| `--foreman-proxy-dhcp` | Enables DHCP feature in smart-proxy | foreman_proxy | dhcp |
-| `--foreman-proxy-dhcp-provider` | | foreman_proxy | dhcp_provider |
-| `--foreman-proxy-dhcp-subnets` | | foreman_proxy | dhcp_subnets |
 | `--foreman-proxy-dhcp-key-name` | | foreman_proxy | dhcp_key_name |
 | `--foreman-proxy-dhcp-key-secret` | | foreman_proxy | dhcp_key_secret |
 | `--foreman-proxy-dhcp-ipxefilename` | | foreman_proxy | dhcp_ipxefilename |
