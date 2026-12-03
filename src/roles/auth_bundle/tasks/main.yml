@@ -102,6 +102,18 @@
         path: "{{ auth_bundle_build_directory.path }}"
         state: absent
 
-- name: Report auth bundle location
+- name: Report auth bundle location and next steps
+  vars:
+    bundle_name: "{{ auth_bundle_hostname }}.tar.gz"
+    bundle_source: "{{ auth_bundle_output_directory }}/{{ bundle_name }}"
+    bundle_target: "/root/{{ bundle_name }}"
+    bundle_destination: "root@{{ auth_bundle_hostname }}:{{ bundle_target }}"
   ansible.builtin.debug:
-    msg: "Auth bundle created: {{ auth_bundle_output_directory }}/{{ auth_bundle_hostname }}.tar.gz"
+    msg: |-
+      Auth bundle created: {{ bundle_source }}
+
+      Copy the bundle to the proxy host by running this command on the Foreman server:
+      scp {{ bundle_source | quote }} {{ bundle_destination | quote }}
+
+      Then run this command on the proxy host:
+      foremanctl deploy-proxy --flavor foreman-proxy-content --auth-bundle {{ bundle_target | quote }} --foreman-fqdn {{ ansible_facts['fqdn'] | quote }}
