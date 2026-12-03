@@ -26,33 +26,39 @@ graph TB
         end
 
         VulnMeta["Vulnerability Metadata Downloader<br/>(systemd timer + path watcher)"]
+
+        subgraph Network["foreman-core-network (10.130.0.0/24, optional IPv6 bridge)"]
+            Foreman["Foreman<br/>(foreman_rh_cloud)"]
+            PG[(PostgreSQL)]
+            Kafka[Kafka]
+
+            subgraph Core["Core Services"]
+                Ingress[Ingress]
+                Puptoo[Puptoo]
+                Yuptoo[Yuptoo]
+                Engine[Engine]
+            end
+
+            subgraph Gateway["Gateway (nginx)"]
+                GatewayAPI["API gateway<br/>:8443"]
+                GatewayRelay["Smart Proxy relay<br/>:9090"]
+            end
+
+            subgraph Services["Application Services"]
+                Inventory["Inventory API<br/>:8081"]
+                Advisor["Advisor API<br/>:8000"]
+                Remediation["Remediation API<br/>:3000"]
+                VMAAS["VMAAS<br/>(reposcan + webapp)"]
+                Vuln["Vulnerability<br/>(8 containers)"]
+            end
+        end
     end
 
-    subgraph Network["foreman-core-network (10.130.0.0/24, optional IPv6 bridge)"]
-        Foreman["Foreman<br/>(foreman_rh_cloud)"]
-        PG[(PostgreSQL)]
-        Kafka[Kafka]
-
-        subgraph Core["Core Pipeline"]
-            Ingress[Ingress]
-            Puptoo[Puptoo]
-            Yuptoo[Yuptoo]
-            Engine[Engine]
-        end
-
-        Gateway["Gateway<br/>:24443"]
-
-        subgraph Services["Application Services"]
-            Inventory["Inventory API<br/>:8081"]
-            Advisor["Advisor API<br/>:8000"]
-            Remediation["Remediation API<br/>:3000"]
-            VMAAS["VMAAS<br/>(reposcan + webapp)"]
-            Vuln["Vulnerability<br/>(8 containers)"]
-        end
-    end
-
-    Foreman -- "smart proxy<br/>relay" --> Gateway
-    Gateway --> Kafka
+    Foreman -- "mTLS" --> GatewayAPI
+    GatewayAPI --> Ingress & Inventory & Advisor & Remediation & Vuln & VMAAS
+    VMAAS -- "Reposcan" --> GatewayRelay
+    GatewayRelay -- "mTLS" --> Apache
+    Apache --> Foreman
     Apache -- "Alias" --> Frontends
 
     Ingress --> Kafka
@@ -68,12 +74,11 @@ graph TB
     Remediation --> Advisor
     Remediation --> Inventory
     VMAAS --> PG
-    VMAAS --> Gateway
     Vuln --> Kafka
     Vuln --> Inventory
     Vuln --> VMAAS
     Vuln -. "FDW" .-> PG
-    VulnMeta -- "trigger reposync" --> Gateway
+    VulnMeta -- "mTLS<br/>127.0.0.1:24443" --> GatewayAPI
 ```
 
 ### Data Flow
