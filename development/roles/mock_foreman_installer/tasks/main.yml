@@ -49,6 +49,12 @@
 
 - name: Place scenario file fixture
   ansible.builtin.copy:
-    src: "{{ playbook_dir }}/../../../tests/fixtures/installer-answers/last_scenario.yaml"
-    dest: /etc/foreman-installer/scenarios.d/last_scenario.yaml
+    src: "{{ playbook_dir }}/../../../tests/fixtures/installer-answers/katello.yaml"
+    dest: /etc/foreman-installer/scenarios.d/katello.yaml
     mode: '0644'
+
+- name: Create last_scenario.yaml symlink
+  ansible.builtin.file:
+    state: link
+    src: /etc/foreman-installer/scenarios.d/katello.yaml
+    dest: /etc/foreman-installer/scenarios.d/last_scenario.yaml

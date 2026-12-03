@@ -103,7 +103,7 @@ class TestParameterMapping:
 
         result = migrate_answers.apply_mappings(old_config)
 
-        assert result['mapped'] == {}
+        assert result['mapped'] == {'flavor': 'katello'}
         assert result['unmappable'] == []
 
     def test_mixed_config(self):
@@ -328,6 +328,10 @@ class TestFileOperations:
     def test_resolve_tuning_from_scenario(self, fixture_dir):
         tuning = migrate_answers.resolve_tuning_from_scenario(fixture_dir / 'installer-answers/last_scenario.yaml')
         assert tuning == 'development'
+
+    def test_resolve_flavor_from_scenario(self, fixture_dir):
+        flavor = migrate_answers.resolve_flavor_from_scenario(fixture_dir / 'installer-answers/last_scenario.yaml')
+        assert flavor == 'katello'
 
 
 class TestTransformations:
