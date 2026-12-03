@@ -158,6 +158,7 @@
         Description=Host Inventory Access Tags Cleanup Job
         Wants=iop-core-host-inventory-api.service
         After=iop-core-host-inventory-api.service
+        PartOf=foreman.target
 
 - name: Create Host Inventory Cleanup Timer
   ansible.builtin.copy:
@@ -165,6 +166,7 @@
     content: |
       [Unit]
       Description=Host Inventory Access Tags Cleanup Timer
+      PartOf=foreman.target
 
       [Timer]
       OnBootSec=10min
@@ -173,7 +175,7 @@
       RandomizedDelaySec=300
 
       [Install]
-      WantedBy=timers.target
+      WantedBy=timers.target foreman.target
     mode: '0644'
   notify: Restart inventory
 

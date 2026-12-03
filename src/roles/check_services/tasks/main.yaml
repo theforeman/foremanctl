@@ -7,15 +7,17 @@
   tags:
     - skip_ansible_lint  # Skipping linting; systemctl JSON output not available via systemd module
 
-- name: Filter out foreman-recurring services
+- name: Filter out timer- and path-triggered services
   ansible.builtin.set_fact:
     check_services_all_list: >-
       {{
         (check_services_all_json.stdout | from_json) |
         selectattr('unit', 'search', '\.service$') |
-        rejectattr('unit', 'search', 'foreman-recurring@') |
+        rejectattr('unit', 'search', check_services_scheduled_job_pattern) |
         list
       }}
+  vars:
+    check_services_scheduled_job_pattern: "^({{ check_services_scheduled_job_units | join('|') }})"
 
 - name: Determine Foreman services which are inactive
   ansible.builtin.set_fact:
