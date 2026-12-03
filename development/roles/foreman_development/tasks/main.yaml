@@ -205,6 +205,44 @@
     PATH: "/usr/bin:/bin:/usr/local/bin"
   changed_when: true
 
+# SassC's FFI loader misses the RubyGems extension directory.
+# See https://projects.theforeman.org/issues/40127.
+- name: Locate SassC native library and gem paths
+  ansible.builtin.command:
+    argv:
+      - bundle
+      - exec
+      - ruby
+      - -e
+      - |
+        spec = Gem.loaded_specs["sassc"] || Gem::Specification.find_all_by_name("sassc").first
+        if spec
+          puts spec.extension_dir
+          puts spec.full_gem_path
+        end
+    chdir: "{{ foreman_development_foreman_dir }}"
+  become: true
+  become_user: "{{ foreman_development_user }}"
+  environment:
+    PATH: "/usr/bin:/bin:/usr/local/bin"
+  register: foreman_development_sassc_paths
+  changed_when: false
+
+- name: Copy SassC native library to FFI lookup paths
+  ansible.builtin.copy:
+    src: "{{ foreman_development_sassc_paths.stdout_lines[0] }}/sassc/libsass.so"
+    dest: "{{ item }}"
+    remote_src: true
+    owner: "{{ foreman_development_user }}"
+    group: "{{ foreman_development_group }}"
+    mode: "0755"
+  loop:
+    - "{{ foreman_development_sassc_paths.stdout_lines[1] }}/ext/libsass.so"
+    - "{{ foreman_development_sassc_paths.stdout_lines[1] }}/lib/sassc/libsass.so"
+  become: true
+  become_user: "{{ foreman_development_user }}"
+  when: foreman_development_sassc_paths.stdout_lines | length == 2
+
 - name: Install Node.js dependencies
   ansible.builtin.command:
     cmd: npm install
