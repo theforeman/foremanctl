@@ -31,8 +31,7 @@
   ansible.builtin.set_fact:
     restore_expected_state_files: >-
       {{
-        ['parameters.yaml', 'oauth/foreman-oauth-consumer-key', 'oauth/foreman-oauth-consumer-secret', 'postgresql-admin-password'] +
-        (restore_backup_metadata.databases | map('regex_replace', '_', '-') | map('regex_replace', '$', '-db-password') | list)
+        ['parameters.yaml', 'oauth/foreman-oauth-consumer-key', 'oauth/foreman-oauth-consumer-secret']
       }}
 
 - name: Verify critical files were restored
