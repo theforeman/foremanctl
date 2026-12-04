@@ -234,8 +234,9 @@ def test_httpd_foreman_target_config(server):
     assert drop_in.exists
     assert drop_in.is_file
     assert drop_in.contains("PartOf=foreman.target")
-    assert drop_in.contains(r"WantedBy=default\.target foreman\.target")
+    assert drop_in.contains(r"WantedBy=default\.target")
 
-    wants_link = server.file("/etc/systemd/system/foreman.target.wants/httpd.service")
-    assert wants_link.exists
-    assert wants_link.is_symlink
+    target_drop_in = server.file("/etc/systemd/system/foreman.target.d/httpd.conf")
+    assert target_drop_in.contains(r"^Wants=httpd\.service$")
+    wants = server.service("foreman.target").systemd_properties.get("Wants", "")
+    assert "httpd.service" in wants.split()
