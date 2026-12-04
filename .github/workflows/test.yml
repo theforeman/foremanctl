@@ -420,6 +420,91 @@ jobs:
           limit-access-to-actor: true
           wait-timeout-minutes: 5
 
+  restore:
+    strategy:
+      fail-fast: false
+      matrix:
+        database:
+          - internal
+          - external
+        box:
+          - centos/stream10
+    runs-on: ubuntu-24.04
+    env:
+      FOREMANCTL_BASE_BOX: ${{ matrix.box }}
+    name: "Restore test (database: ${{ matrix.database }}, box: ${{ matrix.box }})"
+    steps:
+      - name: generate artifact suffix
+        run: echo "ARTIFACT_SUFFIX=$(echo '${{ matrix.database }}-${{ matrix.box }}' | tr -cd '[:alnum:]-')" >> "${GITHUB_ENV}"
+      - uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Setup libvirt for Vagrant
+        uses: voxpupuli/setup-vagrant@v0
+        with:
+          configure_dns: true
+      - name: Install Ansible
+        run: pip install --upgrade ansible-core
+      - name: Setup environment
+        run: ./setup-environment
+      - name: Start VMs
+        run: |
+          ./forge vms start --vms "quadlet client ${{ matrix.database == 'external' && 'database' || '' }}"
+      - name: Configure remote-database
+        if: matrix.database == 'external'
+        run: |
+          ./forge remote-database
+      - name: Configure repositories
+        run: |
+          ./forge setup-repositories
+      - name: Run image pull
+        run: |
+          ./foremanctl pull-images \
+            ${{ matrix.database == 'external' && '--database-mode=external' || '' }}
+      - name: Run deployment
+        run: |
+          ./foremanctl deploy \
+            ${{ matrix.database == 'external' && '--database-mode=external --database-host=database.example.com --database-ssl-ca $(pwd)/.var/lib/foremanctl/db-ca.crt --database-ssl-mode verify-full' || '' }} \
+            --initial-admin-password=changeme \
+            --initial-organization "Foreman CI" \
+            --initial-location "Internet" \
+            --tuning development \
+            --content-import-path /custom/import \
+            --content-export-path /custom/export \
+            --add-feature remote-execution \
+            --add-feature foreman-proxy \
+            --add-feature hammer
+      - name: Run backup
+        run: |
+          ./foremanctl backup /var/foremanctl-backup
+      # - name: Remove old parameters - this is currently not working
+      #   run: rm -f .var/lib/foremanctl/parameters.yaml
+      - name: Run restore
+        run: |
+          ./foremanctl restore /var/foremanctl-backup/$(vagrant ssh quadlet -- sudo ls /var/foremanctl-backup/) --force
+      - name: Run tests
+        run: |
+          ./forge test --pytest-args="--featureset=restore"
+      - name: Generate sos reports
+        if: ${{ always() }}
+        run: ./forge sos
+      - name: Archive sos reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: sosreport-restore-${{ env.ARTIFACT_SUFFIX }}
+          path: sos/
+      - name: Setup upterm session
+        if: ${{ failure() }}
+        uses: owenthereal/action-upterm@v2
+        with:
+          ## limits ssh access and adds the ssh public key for the user which triggered the workflow
+          limit-access-to-actor: true
+          ## If no one connects after 5 minutes, shut down server.
+          wait-timeout-minutes: 5
+
   foreman-proxy-content-tests:
     strategy:
       fail-fast: false
