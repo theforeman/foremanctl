@@ -68,8 +68,41 @@ class UserParameters:
 
 
 def pytest_addoption(parser):
-    parser.addoption("--server-hostname", action="store", default="quadlet", help="Hostname of the server VM to test against")
+    parser.addoption("--server-hostname", action="store", default="quadlet", help="Inventory host or single-host group of the server to test against")
     parser.addoption("--featureset", action="store", help="Which featureset should be tested against")
+
+
+def resolve_inventory_host(inventory, hostname):
+    hostvars = inventory.get('_meta', {}).get('hostvars', {})
+    if hostname in hostvars:
+        return hostname, hostvars[hostname]
+
+    group = inventory.get(hostname, {})
+    hosts = group.get('hosts', [])
+    if len(hosts) == 1:
+        inventory_hostname = hosts[0]
+        return inventory_hostname, hostvars.get(inventory_hostname, {})
+    if hosts:
+        raise ValueError(f"Inventory group {hostname!r} contains multiple hosts; use a host name")
+    return hostname, {}
+
+
+def is_local_connection(hostvars):
+    return hostvars.get('ansible_connection') in {'local', 'ansible.builtin.local'}
+
+
+@pytest.fixture(scope="session")
+def inventory():
+    if not os.path.exists(OBSAH_INVENTORY):
+        return {}
+    try:
+        result = subprocess.run(
+            ['ansible-inventory', '--list', '--inventory', OBSAH_INVENTORY],
+            capture_output=True, text=True, check=True,
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return {}
+    return json.loads(result.stdout)
 
 
 @pytest.fixture(scope="module")
@@ -93,24 +126,14 @@ def available_features(pytestconfig):
 
 
 @pytest.fixture(scope="session", autouse=True)
-def generate_ssh_config():
-    if not os.path.exists(OBSAH_INVENTORY):
-        return
-    try:
-        result = subprocess.run(
-            ['ansible-inventory', '--list', '--inventory', OBSAH_INVENTORY],
-            capture_output=True, text=True, check=True,
-        )
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return
-    inv = json.loads(result.stdout)
-    hostvars = inv.get('_meta', {}).get('hostvars', {})
+def generate_ssh_config(inventory):
+    hostvars = inventory.get('_meta', {}).get('hostvars', {})
     if not hostvars:
         return
     os.makedirs(os.path.dirname(SSH_CONFIG), exist_ok=True)
     with open(SSH_CONFIG, 'w') as f:
         for host, vars in hostvars.items():
-            if vars.get('ansible_connection') == 'local':
+            if is_local_connection(vars):
                 continue
             f.write(f"Host {host}\n")
             f.write(f"  HostName {vars.get('ansible_host', host)}\n")
@@ -185,10 +208,9 @@ def default_certificates(certificate_source):
 
 
 @pytest.fixture(scope="module")
-def quadlet_client_certificate():
-    # this intentionally uses get_paramiko_host directly, as we want the cert of the quadlet box
-    # not the one "server" points at, as that can be the proxy
-    quadlet = get_paramiko_host('quadlet')
+def quadlet_client_certificate(inventory, generate_ssh_config):
+    # Use the quadlet host specifically, as "server" can point at a proxy.
+    quadlet = get_testinfra_host('quadlet', inventory)
     hostname = quadlet.run("hostname -f").stdout.strip()
     cert = quadlet.file(f"/var/lib/foremanctl/certs/certs/{hostname}-client.crt").content_string
     key = quadlet.file(f"/var/lib/foremanctl/certs/private/{hostname}-client.key").content_string
@@ -196,10 +218,9 @@ def quadlet_client_certificate():
 
 
 @pytest.fixture(scope="module")
-def quadlet_ca_certificate():
-    # this intentionally uses get_paramiko_host directly, as we want the cert of the quadlet box
-    # not the one "server" points at, as that can be the proxy
-    quadlet = get_paramiko_host('quadlet')
+def quadlet_ca_certificate(inventory, generate_ssh_config):
+    # Use the quadlet host specifically, as "server" can point at a proxy.
+    quadlet = get_testinfra_host('quadlet', inventory)
     return quadlet.file("/var/lib/foremanctl/certs/certs/server-ca.crt").content_string
 
 
@@ -208,32 +229,38 @@ def database_mode(obsah_params):
     return obsah_params.get('database_mode', 'internal')
 
 
-def get_paramiko_host(hostname):
-    return testinfra.get_host(f'paramiko://{hostname}', sudo=True, ssh_config=SSH_CONFIG)
+def get_testinfra_host(hostname, inventory):
+    inventory_hostname, hostvars = resolve_inventory_host(inventory, hostname)
+    if is_local_connection(hostvars):
+        return testinfra.get_host('local://', sudo=os.geteuid() != 0)
+    return testinfra.get_host(f'paramiko://{inventory_hostname}', sudo=True, ssh_config=SSH_CONFIG)
 
 
 @pytest.fixture(scope="module")
-def server(server_hostname):
-    yield get_paramiko_host(server_hostname)
+def server(server_hostname, inventory, generate_ssh_config):
+    yield get_testinfra_host(server_hostname, inventory)
 
 
 @pytest.fixture(scope="module")
-def client(client_hostname):
-    yield get_paramiko_host(client_hostname)
+def client(client_hostname, inventory, generate_ssh_config):
+    yield get_testinfra_host(client_hostname, inventory)
 
 
 @pytest.fixture(scope="module")
-def database(database_mode, server):
+def database(database_mode, server, inventory, generate_ssh_config):
     if database_mode == 'external':
-        yield get_paramiko_host('database')
+        yield get_testinfra_host('database', inventory)
     else:
         yield server
 
 
 @pytest.fixture(scope="module")
-def ssh_config(server_hostname):
+def ssh_config(server_hostname, inventory, generate_ssh_config):
+    inventory_hostname, hostvars = resolve_inventory_host(inventory, server_hostname)
+    if is_local_connection(hostvars):
+        return {'hostname': hostvars.get('ansible_host', '127.0.0.1')}
     config = paramiko.SSHConfig.from_path(SSH_CONFIG)
-    return config.lookup(server_hostname)
+    return config.lookup(inventory_hostname)
 
 
 @pytest.fixture(scope="module")
