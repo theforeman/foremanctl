@@ -53,6 +53,7 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--initial-location` | Name of an initial location | `--foreman-initial-location` |
 | `--foreman-puma-workers` | Number of workers for Puma | `--foreman-foreman-service-puma-workers` |
 | `--pulp-worker-count` | Number of pulp workers | `--foreman-proxy-content-pulpcore-worker-count` |
+| `--pulp-allowed-content-checksums` | Complete comma-separated list of allowed Pulp content checksum algorithms. Supported values: `md5`, `sha1`, `sha224`, `sha256`, `sha384`, `sha512`; `sha256` is required. Defaults to `sha1,sha224,sha256,sha384,sha512`. Available on `deploy` and `deploy-proxy`. | `--foreman-proxy-content-pulpcore-allowed-content-checksums` |
 | `--tuning` | Sets the tuning profile | `--tuning` |
 | `--air-gapped` | Enables air-gapped deployment using preloaded container images. |
 | `--content-import-path` | Extra file path that Pulp can use for content imports | `--foreman-proxy-content-pulpcore-additional-import-paths` |
@@ -62,6 +63,34 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-trusted-proxy` | Add an IPv4/IPv6 address or CIDR that Foreman trusts for `X-Forwarded-For` (for example a Foreman Proxy or load balancer in front of Foreman). Invalid hostnames and malformed values are rejected at the CLI. May be specified multiple times; values are persisted in `parameters.yaml`. Localhost ranges (`127.0.0.0/8` and `::1`) are always included in Foreman settings and are not controlled by this flag. Example: `--foreman-trusted-proxy 10.10.10.20`. | `--foreman-trusted-proxies` |
 | `--foreman-trusted-proxy-remove` | Remove an IPv4/IPv6 address or CIDR from the persisted trusted proxy list (same format as `--foreman-trusted-proxy`). May be specified multiple times. Does not remove the localhost ranges `127.0.0.0/8` and `::1`. | |
 | `--reset-foreman-trusted-proxy` | Clear the entire persisted trusted proxy list for this deployment (Obsah reset flag; hidden from the main option list—see `foremanctl deploy --help` epilog). Use with repeated `--foreman-trusted-proxy` to replace the list, for example: `foremanctl deploy --reset-foreman-trusted-proxy --foreman-trusted-proxy 10.0.0.1 --foreman-trusted-proxy 10.0.0.2`. | |
+
+#### Pulp content checksums
+
+Use `--pulp-allowed-content-checksums` to replace the entire allowed list, rather
+than adding algorithms to the defaults or a previously configured list. For
+example, to explicitly disable SHA1:
+
+```console
+foremanctl deploy --pulp-allowed-content-checksums sha224,sha256,sha384,sha512
+```
+
+To enable MD5 for legacy content while retaining all default algorithms:
+
+```console
+foremanctl deploy --pulp-allowed-content-checksums md5,sha1,sha224,sha256,sha384,sha512
+```
+
+Omitting this option reuses the persisted list. If no list has been configured,
+the default remains `sha1,sha224,sha256,sha384,sha512`; MD5 is opt-in. The same
+option is available on `deploy-proxy`.
+
+Whitespace around entries is trimmed and duplicate values are removed. Empty
+entries and unsupported algorithm names are rejected. The list must include
+`sha256`, which Pulp requires for its content-addressable storage; it is never
+silently added back.
+
+Changing the algorithms on an existing deployment may also require rehashing
+stored artifacts with Pulp's `handle-artifact-checksums` management command.
 
 #### Certs
 

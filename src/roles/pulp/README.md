@@ -9,6 +9,7 @@ Variables
 - `pulp_container_tag`: Container image tag (default: `"3.73"`)
 - `pulp_registry_auth_file`: Path to the registry authentication file (default: `/etc/foreman/registry-auth.json`)
 - `pulp_worker_count`: Number of Pulp workers (default: min of 8 or CPU count)
+- `pulp_allowed_content_checksums`: Complete list of allowed content checksum algorithms (default: `[sha1, sha224, sha256, sha384, sha512]`). Supported values: `md5`, `sha1`, `sha224`, `sha256`, `sha384`, `sha512`; `sha256` is required.
 - `pulp_content_origin`: URL for the Pulp content service (default: `http://{{ fqdn }}:24816`)
 - `pulp_pulp_url`: URL for the Pulp API service (default: `http://{{ fqdn }}:24817`)
 - `pulp_volumes`: Volume mounts for Pulp containers (default: `/var/lib/pulp:/var/lib/pulp`)
@@ -28,6 +29,17 @@ Usage Inside foremanctl
 -----------------------
 When used as part of `foremanctl`, the variables are setup as the following
 - `pulp_worker_count`: `--pulp-worker-count`
+- `pulp_allowed_content_checksums`: `--pulp-allowed-content-checksums` (comma-separated; replaces the entire list)
 - `pulp_log_level`: `--pulp-log-level`
 - `pulp_import_paths`: `--content-import-path` (may be specified multiple times)
 - `pulp_export_paths`: `--content-export-path` (may be specified multiple times)
+
+For example, explicitly disable SHA1 while retaining the other default algorithms:
+
+```console
+foremanctl deploy --pulp-allowed-content-checksums sha224,sha256,sha384,sha512
+```
+
+This option is also available on `deploy-proxy`. Omitting it reuses the persisted
+list, or the default list if no value has been configured. MD5 is supported but
+is not enabled by default. Lists without `sha256` are rejected, not silently amended.
