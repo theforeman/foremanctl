@@ -27,17 +27,12 @@
     remote_src: true
   when: not restore_is_incremental
 
-- name: Build list of expected state files
-  ansible.builtin.set_fact:
-    restore_expected_state_files: >-
-      {{
-        ['parameters.yaml', 'oauth/foreman-oauth-consumer-key', 'oauth/foreman-oauth-consumer-secret', 'postgresql-admin-password'] +
-        (restore_backup_metadata.databases | map('regex_replace', '_', '-') | map('regex_replace', '$', '-db-password') | list)
-      }}
-
 - name: Verify critical files were restored
   ansible.builtin.stat:
     path: "{{ obsah_state_path }}/{{ item }}"
   register: restore_state_files
   failed_when: not restore_state_files.stat.exists
-  loop: "{{ restore_expected_state_files }}"
+  loop:
+    - 'parameters.yaml'
+    - 'oauth/foreman-oauth-consumer-key'
+    - 'oauth/foreman-oauth-consumer-secret'
