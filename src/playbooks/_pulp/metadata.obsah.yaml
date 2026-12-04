@@ -1,4 +1,16 @@
 ---
 variables:
+  pulp_allowed_content_checksums:
+    help: >-
+      Complete comma-separated list of allowed Pulp content checksums. Replaces the previous list.
+      Must include sha256. Defaults to sha1,sha224,sha256,sha384,sha512.
+    type: CommaSeparatedList
+    choices:
+      - md5
+      - sha1
+      - sha224
+      - sha256
+      - sha384
+      - sha512
   pulp_worker_count:
     help: Number of Pulp workers. Defaults to 8 or the number of CPU cores, whichever is smaller.

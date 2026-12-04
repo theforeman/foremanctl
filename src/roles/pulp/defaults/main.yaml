@@ -30,6 +30,13 @@ pulp_pulp_url: "http://{{ pulp_name }}:24817"
 # Pulp's own hostnames accepted in HTTP Host headers (Django ALLOWED_HOSTS).
 pulp_allowed_hosts: "{{ [pulp_name, 'localhost'] + (server_aliases | default([])) }}"
 
+pulp_allowed_content_checksums:
+  - sha1
+  - sha224
+  - sha256
+  - sha384
+  - sha512
+
 pulp_enable_analytics: false
 pulp_mirror: false
 pulp_register_foreman_proxy: true
@@ -100,7 +107,7 @@ pulp_settings_other_env:
   PULP_ALLOWED_EXPORT_PATHS: >-
     {{ pulp_default_export_paths + pulp_export_paths }}
   PULP_ALLOWED_CONTENT_CHECKSUMS: >-
-    ['sha1', 'sha224', 'sha256', 'sha384', 'sha512']
+    {{ pulp_allowed_content_checksums }}
 
 pulp_settings_env: "{{ pulp_settings_database_env | ansible.builtin.combine(pulp_settings_other_env) }}"
 
