@@ -48,6 +48,14 @@ def test_foreman_proxy_features(curl_request, proxy_base_url, enabled_features):
         assert "dhcp" in features
     else:
         assert "dhcp" not in features
+    if 'dns' in enabled_features:
+        assert "dns" in features
+    else:
+        assert "dns" not in features
+    if 'dhcp-infoblox' in enabled_features:
+        assert "dhcp" in features
+    if 'dns-infoblox' in enabled_features:
+        assert "dns" in features
 
 
 def test_foreman_proxy_permitted_hosts_config(server, server_fqdn, obsah_params):

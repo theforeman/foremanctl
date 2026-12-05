@@ -24,6 +24,37 @@ def map_tftp_feature(value):
     raise ValueError(f"Invalid foreman_proxy::tftp value: {value!r}; expected a boolean")
 
 
+def merge_features(result, features):
+    """Add features to result['features'] without duplicating entries."""
+    if not features:
+        return
+
+    existing_features = result.setdefault('features', [])
+    for feature in features:
+        if feature not in existing_features:
+            existing_features.append(feature)
+
+
+def map_provider_feature(flat_config, service, enabled_key, provider_key, feature_name, unmappable):
+    """
+    Derive a foremanctl feature from an installer provider setting, only when the
+    matching service is not explicitly disabled. Providers without a foremanctl
+    equivalent are recorded as unmappable so they still surface for manual review.
+    """
+    provider = flat_config.get((service, provider_key))
+    if provider is None:
+        return []
+
+    if provider != 'infoblox':
+        unmappable.append(f'{service}::{provider_key}')
+        return []
+
+    if flat_config.get((service, enabled_key)) is False:
+        return []
+
+    return [feature_name]
+
+
 PARAMETER_MAP = {
     # Database configuration
     ('foreman', 'db_host'): 'database_host',
@@ -74,6 +105,23 @@ PARAMETER_MAP = {
     ('foreman_proxy', 'tftp_root'): 'foreman_proxy_tftp_root',
     ('foreman_proxy', 'tftp_servername'): 'foreman_proxy_tftp_servername',
     ('foreman_proxy', 'tftp_managed'): 'IGNORE',
+
+    # DHCP / DNS Infoblox providers
+    ('foreman_proxy', 'dhcp_server'): 'foreman_proxy_dhcp_server',
+    ('foreman_proxy', 'dhcp'): 'IGNORE',  # only used to gate the Infoblox DHCP feature, see apply_mappings
+    ('foreman_proxy', 'dhcp_provider'): 'IGNORE',  # mapped to a feature in apply_mappings
+    ('foreman_proxy', 'dns'): 'IGNORE',  # only used to gate the Infoblox DNS feature, see apply_mappings
+    ('foreman_proxy', 'dns_provider'): 'IGNORE',  # mapped to a feature in apply_mappings
+    ('foreman_proxy::plugin::dhcp::infoblox', 'username'): 'foreman_proxy_dhcp_infoblox_username',
+    ('foreman_proxy::plugin::dhcp::infoblox', 'password'): 'foreman_proxy_dhcp_infoblox_password',
+    ('foreman_proxy::plugin::dhcp::infoblox', 'dns_view'): 'foreman_proxy_dhcp_infoblox_dns_view',
+    ('foreman_proxy::plugin::dhcp::infoblox', 'network_view'): 'foreman_proxy_dhcp_infoblox_network_view',
+    ('foreman_proxy::plugin::dhcp::infoblox', 'record_type'): 'foreman_proxy_dhcp_infoblox_record_type',
+    ('foreman_proxy::plugin::dhcp::infoblox', 'used_ips_search_type'): 'foreman_proxy_dhcp_infoblox_used_ips_search_type',
+    ('foreman_proxy::plugin::dns::infoblox', 'dns_server'): 'foreman_proxy_dns_infoblox_dns_server',
+    ('foreman_proxy::plugin::dns::infoblox', 'username'): 'foreman_proxy_dns_infoblox_username',
+    ('foreman_proxy::plugin::dns::infoblox', 'password'): 'foreman_proxy_dns_infoblox_password',
+    ('foreman_proxy::plugin::dns::infoblox', 'dns_view'): 'foreman_proxy_dns_infoblox_dns_view',
 
     # TODO: Add more mappings as discovered
 }
@@ -212,10 +260,7 @@ def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
 
             if new_value is not None:
                 if new_key == 'features':
-                    existing_features = result.setdefault('features', [])
-                    for feature in new_value:
-                        if feature not in existing_features:
-                            existing_features.append(feature)
+                    merge_features(result, new_value)
                 else:
                     result[new_key] = new_value
         else:
@@ -225,6 +270,13 @@ def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
                 else:
                     param_name = str(old_key)
                 unmappable.append(param_name)
+
+    merge_features(result, map_provider_feature(
+        flat_config, 'foreman_proxy', 'dhcp', 'dhcp_provider', 'dhcp-infoblox', unmappable
+    ))
+    merge_features(result, map_provider_feature(
+        flat_config, 'foreman_proxy', 'dns', 'dns_provider', 'dns-infoblox', unmappable
+    ))
 
     if result.get('database_mode', 'internal') == 'internal':
         db_host = flat_config.get(('foreman', 'db_host'))
