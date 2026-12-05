@@ -61,6 +61,14 @@ system.
 
 ## Follow logs
 
+Follow the units managed directly by the Foreman deployment, including recurring timers and their services:
+
+```bash
+sudo foreman-tail
+```
+
+The helper discovers the units from `foreman.target`, so you do not need to list them for each deployment flavor. It passes additional options, such as `--since today`, to `journalctl`. Use `journalctl` directly when you know which units you want to inspect.
+
 Follow a service in real time:
 
 ```bash
