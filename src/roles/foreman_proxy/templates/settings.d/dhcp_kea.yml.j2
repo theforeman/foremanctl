@@ -15,3 +15,6 @@
 {% endif %}
 :dhcp_kea_verify_ssl: {{ foreman_proxy_dhcp_kea_verify_ssl | lower }}
 :dhcp_kea_http_timeout: {{ foreman_proxy_dhcp_kea_http_timeout }}
+{% if foreman_proxy_dhcp_kea_ca_certificate %}
+:dhcp_kea_ssl_ca_file: /etc/foreman-proxy/dhcp_kea_ca.pem
+{% endif %}
