@@ -28,6 +28,23 @@ foreman_proxy_tftp_root: /var/lib/tftpboot
 # The Smart Proxy image user owns TFTP files. Update these values if that image user changes.
 foreman_proxy_container_uid: 991
 
+foreman_proxy_tftp_pxelinux: false
+foreman_proxy_tftp_pxelinux_files:
+  - pxelinux.0
+  - ldlinux.c32
+  - libcom32.c32
+  - libutil.c32
+  - menu.c32
+  - chain.c32
+  - mboot.c32
+  - memdisk
+foreman_proxy_tftp_grub2: true
+foreman_proxy_tftp_grub2_files:
+  - grubx64.efi
+  - shimx64.efi
+  - mmx64.efi
+foreman_proxy_tftp_force_refresh: false
+
 # Container gateway settings (deploy playbooks override via database.yml)
 foreman_proxy_container_gateway_pulp_endpoint: "https://{{ foreman_proxy_name }}"
 foreman_proxy_container_gateway_db_host: "127.0.0.1"
