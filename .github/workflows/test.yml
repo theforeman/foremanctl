@@ -104,7 +104,7 @@ jobs:
             box: centos/stream9
             iop: disabled
             air_gapped: true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-32g
     env:
       FOREMANCTL_BASE_BOX: ${{ matrix.box }}
     name: "Tests (certificates: ${{ matrix.certificate_source }}, database: ${{ matrix.database }}, security: ${{ matrix.security }}, box: ${{ matrix.box }}, iop: ${{ matrix.iop }}, air-gapped: ${{ matrix.air_gapped == true }})"
@@ -342,7 +342,7 @@ jobs:
   migration:
     strategy:
       fail-fast: false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-32g
     env:
       FOREMANCTL_BASE_BOX: centos/stream9
     steps:
@@ -549,7 +549,7 @@ jobs:
         air_gapped:
           - false
           - true
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-32g
     name: 'Tests Satellite Deployment (air-gapped: ${{ matrix.air_gapped }})'
     steps:
       - uses: actions/checkout@v7
