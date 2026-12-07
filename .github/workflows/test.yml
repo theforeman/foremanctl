@@ -179,6 +179,9 @@ jobs:
             --add-feature webhooks \
             --add-feature tftp \
             --tftp-servername quadlet.example.com \
+            --tftp-pxelinux \
+            --tftp-grub2 \
+            --tftp-force-refresh \
             ${{ matrix.box == 'centos/stream10' && matrix.database == 'internal' && '--add-feature dhcp --foreman-proxy-dhcp-kea-url http://127.0.0.1:18000' || '' }} \
             ${{ matrix.iop == 'enabled' && '--add-feature iop' || '' }}
       - name: Run tests
@@ -522,7 +525,10 @@ jobs:
             --add-feature bmc \
             --add-feature tftp \
             --tftp-root /srv/tftp \
-            --tftp-servername proxy.example.com
+            --tftp-servername proxy.example.com \
+            --tftp-pxelinux \
+            --tftp-grub2 \
+            --tftp-force-refresh
       - name: Run tests
         run: |
           ./forge test --pytest-args="--server-hostname=proxy --featureset=proxy"
