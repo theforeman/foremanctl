@@ -1,0 +1,37 @@
+---
+- name: Create missing component drop-in directories
+  become: true
+  ansible.builtin.file:
+    path: "{{ item | dirname }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ deploy_packit_proposed_files.keys() | list }}"
+  when: not deploy_packit_existing_directories[item | dirname]
+
+- name: Write forge-owned image bindings atomically
+  become: true
+  ansible.builtin.copy:
+    dest: "{{ item.key }}"
+    content: "{{ item.value }}"
+    mode: "0644"
+  loop: "{{ deploy_packit_proposed_files | dict2items }}"
+
+- name: Regenerate services with the test bindings
+  become: true
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Inspect the effective live selections
+  become: true
+  packit_quadlet_info:
+    components: "{{ deploy_packit_discovery_components }}"
+  register: deploy_packit_activated
+
+- name: Confirm the live bindings select the prepared images
+  ansible.builtin.assert:
+    that:
+      - item.value.consumers | length == deploy_packit_plan.components[item.key].consumers | length
+      - item.value.consumers | rejectattr('reference', 'equalto', deploy_packit_plan.components[item.key].target) | list | length == 0
+      - item.value.consumers | rejectattr('pull', 'equalto', 'never') | list | length == 0
+    fail_msg: Test image binding is not effective; the application remains stopped for diagnosis.
+  loop: "{{ deploy_packit_activated.components | dict2items }}"

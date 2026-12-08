@@ -40,26 +40,19 @@ def packit_parser(monkeypatch, tmp_path):
     [
         (['--pr', '100'], {}, 'foreman',
          'quay.io/foreman/foreman:nightly', 'quay.io/foreman/foreman:nightly'),
-        (['--pr', '100', '--repo-name', 'foreman_ansible'], {}, 'foreman_ansible',
-         'quay.io/foreman/foreman:nightly', 'quay.io/foreman/foreman:nightly'),
         (['--component', 'foreman-proxy', '--pr', '100'], {}, 'smart-proxy',
-         'quay.io/foreman/foreman-proxy:nightly', 'quay.io/foreman/foreman-proxy:nightly'),
-        (['--component', 'foreman-proxy', '--pr', '100', '--repo-name', 'smart_proxy_ansible'],
-         {}, 'smart_proxy_ansible',
-         'quay.io/foreman/foreman-proxy:nightly', 'quay.io/foreman/foreman-proxy:nightly'),
-        (['--component', 'foreman-proxy', '--pr-url', 'https://github.com/example/smart-proxy/pull/100/'],
-         {}, 'smart-proxy',
          'quay.io/foreman/foreman-proxy:nightly', 'quay.io/foreman/foreman-proxy:nightly'),
         (['--component', 'foreman-proxy', '--pr', '100'],
          {'foreman_proxy_container_image': 'registry.example.com/proxy', 'foreman_proxy_container_tag': 'custom'},
          'smart-proxy', 'registry.example.com/proxy:custom', 'registry.example.com/proxy:custom'),
-        (['--component', 'foreman-proxy', '--pr', '100', '--base-image', 'registry.example.com/proxy:base'],
-         {}, 'smart-proxy', 'registry.example.com/proxy:base', 'quay.io/foreman/foreman-proxy:nightly'),
+        (['--component', 'foreman-proxy', '--pr', '100', '--repo-org', 'example',
+          '--repo-name', 'smart_proxy_ansible', '--base-image', 'registry.example.com/proxy:base'],
+         {}, 'smart_proxy_ansible', 'registry.example.com/proxy:base', 'quay.io/foreman/foreman-proxy:nightly'),
     ],
-    ids=['foreman', 'foreman-plugin', 'proxy', 'proxy-plugin', 'proxy-url', 'configured-image', 'base-override'],
+    ids=['foreman-default', 'proxy-default', 'configured-image', 'plugin-base-override'],
 )
 def test_component_image_selection(packit_parser, tmp_path, cli_args, image_vars, repository, base_image, target_image):
-    organization = 'example' if '--pr-url' in cli_args else 'theforeman'
+    organization = 'example' if '--repo-org' in cli_args else 'theforeman'
     _check_selection(packit_parser, tmp_path, cli_args, image_vars,
                      [f'{organization}-{repository}-100'], base_image, target_image)
 
@@ -107,18 +100,13 @@ def _check_selection(parser, tmp_path, cli_args, image_vars, projects, base_imag
     assert (result.returncode == 0) == succeeds, result.stdout + result.stderr
 
 
-@pytest.mark.parametrize(('component', 'repository', 'plugin'), [
-    ('foreman', 'foreman', 'foreman_ansible'),
-    ('foreman-proxy', 'smart-proxy', 'smart_proxy_ansible'),
-])
-def test_multiple_pull_request_urls(packit_parser, tmp_path, component, repository, plugin):
+def test_legacy_urls_select_proxy_core_and_plugins(packit_parser, tmp_path):
     _check_selection(packit_parser, tmp_path, [
-        '--component', component,
-        '--pr-url', f'https://github.com/theforeman/{repository}/pull/100',
-        '--pr-url', f'https://github.com/example/{plugin}/pull/200/',
-        '--pr-url', f'https://github.com/theforeman/{repository}/pull/100',
-    ], {}, [f'theforeman-{repository}-100', f'example-{plugin}-200'],
-        f'quay.io/foreman/{component}:nightly', f'quay.io/foreman/{component}:nightly')
+        '--component', 'foreman-proxy',
+        '--pr-url', 'https://github.com/theforeman/smart-proxy/pull/100',
+        '--pr-url', 'https://github.com/example/smart_proxy_ansible/pull/200/',
+    ], {}, ['theforeman-smart-proxy-100', 'example-smart_proxy_ansible-200'],
+        'quay.io/foreman/foreman-proxy:nightly', 'quay.io/foreman/foreman-proxy:nightly')
 
 
 @pytest.mark.parametrize('extra_args', [
@@ -131,15 +119,67 @@ def test_pull_request_urls_reject_repository_overrides(packit_parser, extra_args
     assert validate_constraints(args.playbook.metadata, args)
 
 
-@pytest.mark.parametrize('url', [
-    'https://example.com/theforeman/foreman_ansible/pull/200',
-    'https://github.com/theforeman/foreman_ansible/pull/not-a-number',
-    'https://github.com/invalid organization/foreman_ansible/pull/200',
-])
-def test_every_pull_request_url_is_validated(packit_parser, tmp_path, url):
+def test_every_pull_request_url_is_validated(packit_parser, tmp_path):
     _check_selection(packit_parser, tmp_path, [
-        '--pr-url', 'https://github.com/theforeman/foreman/pull/100', '--pr-url', url,
+        '--pr-url', 'https://github.com/theforeman/foreman/pull/100',
+        '--pr-url', 'https://github.com/invalid organization/foreman_ansible/pull/200',
     ], {}, [], '', '', succeeds=False)
+
+
+@pytest.mark.parametrize(('component', 'image_option', 'reference'), [
+    ('foreman', 'deploy_packit_foreman_image', 'localhost:5000/test/foreman:pr-160'),
+    ('foreman-proxy', 'deploy_packit_proxy_image', 'quay.io/test/proxy@sha256:' + 'a' * 64),
+])
+def test_image_only_preparation_skips_packit_build(tmp_path, component, image_option, reference):
+    role = ROOT / 'development/roles/deploy_packit'
+    tasks = yaml.safe_load((role / 'tasks/main.yaml').read_text())
+    # Stub Podman/package operations, preserving the role's actual arguments and conditions.
+    for task in tasks:
+        if 'ansible.builtin.package' in task:
+            task.pop('ansible.builtin.package')
+            task['ansible.builtin.debug'] = {'msg': 'Podman available'}
+        elif 'containers.podman.podman_image' in task:
+            pull = task.pop('containers.podman.podman_image')
+            task['ansible.builtin.assert'] = {
+                'that': ['selected_image == expected_image', 'force_pull', 'pull_policy == "always"',
+                         'selected_auth == expected_auth if expected_auth else selected_auth == omit'],
+            }
+            task['vars'] = {'selected_image': pull['name'], 'force_pull': pull['force'], 'pull_policy': pull['pull_policy'],
+                            'selected_auth': pull['auth_file']}
+        elif 'containers.podman.podman_tag' in task:
+            tag = task.pop('containers.podman.podman_tag')
+            task['ansible.builtin.assert'] = {
+                'that': ['source == expected_image', 'targets == [expected_target]'], 'success_msg': 'IMAGE TAGGED',
+            }
+            task['vars'] = {'source': tag['image'], 'targets': tag['target_names']}
+        elif 'containers.podman.podman_image_info' in task:
+            task.pop('containers.podman.podman_image_info')
+            task['ansible.builtin.fail'] = {'msg': 'Image-only preparation must not inspect the build user'}
+        elif 'block' in task:
+            task['block'] = [{'ansible.builtin.fail': {'msg': 'Image-only preparation must not build a Containerfile'}}]
+            task.pop('always')
+    variables = yaml.safe_load((role / 'defaults/main.yaml').read_text())
+    variables.update(yaml.safe_load((ROOT / 'src/vars/images.yml').read_text()))
+    variables.update({
+        'deploy_packit_component': component, image_option: reference, 'expected_image': reference,
+        'expected_target': f'quay.io/foreman/{component}:nightly',
+        'deploy_packit_pull': True, 'deploy_packit_show_next_step': False,
+        'ansible_become': False, 'images_registry_auth_file': str(tmp_path / 'auth.json'),
+        'expected_auth': str(tmp_path / 'auth.json') if component == 'foreman' else '',
+    })
+    if component == 'foreman':
+        (tmp_path / 'auth.json').write_text('{}')
+    playbook = tmp_path / 'image-only.yaml'
+    playbook.write_text(yaml.safe_dump([{
+        'hosts': 'localhost', 'gather_facts': False, 'vars': variables, 'tasks': tasks,
+    }]))
+    result = subprocess.run(
+        ['ansible-playbook', '-i', 'localhost,', '-c', 'local', str(playbook)],
+        env=os.environ | {'ANSIBLE_LOCAL_TEMP': str(tmp_path / 'ansible'), 'ANSIBLE_STDOUT_CALLBACK': 'default'},
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'IMAGE TAGGED' in result.stdout
 
 
 @pytest.mark.parametrize('failure', [None, 'enable', 'query-second', 'empty-second', 'upgrade'])

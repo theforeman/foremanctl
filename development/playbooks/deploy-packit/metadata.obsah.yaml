@@ -1,10 +1,13 @@
 ---
 help: |
-  Build Packit PR images for a server and its local proxy, and optionally deploy with --deploy.
+  Prepare test images for a server and its local proxy.
 
   Repeat --foreman-pr-url or --proxy-pr-url to combine core and plugin PRs.
+  Use --foreman-image or --foreman-proxy-image to select prebuilt test images,
+  with or without Packit PRs.
   Existing --pr, --pr-url, and repository options remain supported.
-  Normal foremanctl deploy options are accepted directly.
+  Use --apply to update an existing deployment, including required migrations,
+  or --deploy for full deployment with normal foremanctl options.
   VMs and package repositories must already be configured.
 
 include:

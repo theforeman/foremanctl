@@ -1,10 +1,12 @@
 ---
 help: |
-  Build Packit PR images for a standalone proxy, and optionally deploy with --deploy.
+  Prepare a test image for a standalone proxy.
 
   Repeat --proxy-pr-url to combine Smart Proxy core and plugin PRs.
+  Use --foreman-proxy-image to select a prebuilt test image, with or without Packit PRs.
   Existing --pr, --pr-url, and repository options remain supported.
-  Normal foremanctl deploy-proxy options are accepted directly.
+  Use --apply to update an existing proxy or --deploy for full deployment with
+  normal foremanctl deploy-proxy options. Proxies do not run Foreman migrations.
   VMs and package repositories must already be configured.
 
 include:

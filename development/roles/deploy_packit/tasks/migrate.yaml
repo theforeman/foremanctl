@@ -1,0 +1,32 @@
+---
+- name: Start the existing migration prerequisites
+  become: true
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+  loop: "{{ deploy_packit_plan.lifecycle.backends }}"
+
+- name: Rerun the existing read-only migration check after backend readiness
+  become: true
+  ansible.builtin.systemd_service:
+    name: foreman-db-migration-check.service
+    state: restarted
+  register: deploy_packit_migration_check
+  until: deploy_packit_migration_check is succeeded
+  retries: 60
+  delay: 3
+
+- name: Read the migration check result
+  become: true
+  ansible.builtin.command:
+    argv: [systemctl, show, foreman-db-migration-check.service, --property=ExecMainStatus, --value]
+  register: deploy_packit_migration_status
+  changed_when: false
+  failed_when: deploy_packit_migration_status.rc != 0 or deploy_packit_migration_status.stdout | trim not in ['0', '1']
+
+- name: Rerun the existing migration and seed unit when needed
+  become: true
+  ansible.builtin.systemd_service:
+    name: foreman-db-migrate.service
+    state: restarted
+  when: deploy_packit_migration_status.stdout | trim == '1'
