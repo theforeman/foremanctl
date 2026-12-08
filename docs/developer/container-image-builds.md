@@ -37,23 +37,15 @@ The tagging rules for nightly container images:
   * nightly
   * Project version: X.Y.Z
 
-## Testing a Packit Pull Request
+## Testing Packit builds
 
-Use `forge deploy-packit` to build the Foreman image with a Packit pull request installed:
+Use forge to prepare images containing unreleased Foreman, Smart Proxy or plugin RPMs. Run it from a configured development checkout with an inventory target and access to compatible successful EL10 x86_64 Packit builds.
 
 ```bash
-# Provide a GitHub pull request URL:
 ./forge deploy-packit --pr-url https://github.com/theforeman/foreman/pull/100
-# Or provide the pr and optionally repo-org and repo-name parts:
-./forge deploy-packit --pr 100 --repo-org theforeman --repo-name foreman
-
-# Don't forget to stop the services on the target, if they were running before:
-systemctl stop foreman.target
-
-./foremanctl deploy
+./forge deploy-packit --component foreman-proxy --pr-url https://github.com/theforeman/smart-proxy/pull/300
 ```
 
-The command targets `quadlet` by default, or the host selected with `--target-host`. It ensures Podman is installed, copies the Containerfile to a temporary directory on that machine, then builds the image as root under the configured Foreman reference (by default `quay.io/foreman/foreman:nightly`). The temporary build context is removed afterward. The Foreman image quadlet created during deployment uses this same reference with `Policy=missing`, so the local patched image is used when available. Run `foremanctl deploy` against the same target.
+Replace the example URLs with the builds to test. `--component` defaults to `foreman`. Numeric `--pr` accepts `--repo-org` (default `theforeman`) and `--repo-name` (default `foreman` or `smart-proxy`). Use a plugin repository name to test its build; the plugin must already be installed in the base image.
 
-`--pr` defaults to the `theforeman/foreman` repository; use `--repo-org` and `--repo-name` to select another repository. Alternatively, pass a GitHub pull request URL with `--pr-url`. `--base-image` can override the base image.
-
+The configured component image variables supply the base and output name. `--base-image` overrides the build source while retaining the configured output name. Images are built in root's local Podman store on the selected inventory host. Preparation does not stop services or run migrations; activate the resulting image through the deployment's normal service or deployment workflow.
