@@ -11,7 +11,6 @@ variables:
 
 
   target_host:
-    help: Target host to backup (defaults to quadlet)
     persist: false
 
   skip_pulp_content:

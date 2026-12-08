@@ -18,7 +18,6 @@ variables:
     persist: false
 
   target_host:
-    help: Target host to restore (defaults to quadlet)
     persist: false
 
   force:
