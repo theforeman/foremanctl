@@ -39,25 +39,43 @@ The tagging rules for nightly container images:
 
 ## Testing Packit builds
 
-Use forge to prepare images containing unreleased Foreman, Smart Proxy or plugin RPMs. Run it from a configured development checkout with an inventory target and access to compatible successful EL10 x86_64 Packit builds.
+Use forge to prepare Foreman and Smart Proxy images from compatible successful EL10 x86_64 Packit builds. Run it from a configured development checkout with SSH access to existing inventory targets. VMs and package repositories must already be configured.
+
+`deploy-packit` targets inventory host `quadlet`; `deploy-proxy-packit` targets `proxy`. Without an action flag, the commands only prepare images. Add `--deploy` to build all selected images and then run the normal full deployment playbook.
+
+### Deploy a server and its local proxy
+
+Replace the example URLs with the builds to test:
 
 ```bash
-./forge deploy-packit --pr-url https://github.com/theforeman/foreman/pull/100
-./forge deploy-packit --component foreman-proxy --pr-url https://github.com/theforeman/smart-proxy/pull/300
+./forge deploy-packit --deploy \
+  --foreman-pr-url https://github.com/theforeman/foreman/pull/100 \
+  --foreman-pr-url https://github.com/theforeman/foreman_ansible/pull/200 \
+  --proxy-pr-url https://github.com/theforeman/smart-proxy/pull/300 \
+  --proxy-pr-url https://github.com/theforeman/smart_proxy_ansible/pull/400 \
+  --add-feature foreman-proxy --add-feature ansible \
+  --initial-admin-password changeme --tuning development
 ```
 
-Replace the example URLs with the builds to test. `--component` defaults to `foreman`. Numeric `--pr` accepts `--repo-org` (default `theforeman`) and `--repo-name` (default `foreman` or `smart-proxy`). Use a plugin repository name to test its build; the plugin must already be installed in the base image.
+Omit URLs to test fewer PRs. Each component is built once, with every selected repository enabled before one RPM upgrade transaction. Every repository must contain packages. Two builds of the same package cannot merge their source changes; use a branch containing the combined changes for that package.
 
-The configured component image variables supply the base and output name. `--base-image` overrides the build source while retaining the configured output name. Images are built in root's local Podman store on the selected inventory host. Preparation does not stop services or run migrations; activate the resulting image through the deployment's normal service or deployment workflow.
+### Deploy a standalone proxy
 
-### Combine dependent PRs
-
-Repeat `--pr-url` to upgrade core and plugin packages together for the selected component:
+Generate an auth bundle on its server before deployment:
 
 ```bash
-./forge deploy-packit --component foreman-proxy \
-  --pr-url https://github.com/theforeman/smart-proxy/pull/300 \
-  --pr-url https://github.com/theforeman/smart_proxy_ansible/pull/400
+./forge deploy-proxy-packit --deploy \
+  --proxy-pr-url https://github.com/theforeman/smart-proxy/pull/300 \
+  --auth-bundle /absolute/path/proxy.example.com.tar.gz \
+  --foreman-fqdn foreman.example.com
 ```
 
-Every selected repository is enabled before one RPM upgrade transaction. Empty repositories and repository failures stop the build. Each selected PR must have compatible packages. Builds of the same package cannot merge their source changes; use a branch containing the combined changes for that package.
+Repeat `--proxy-pr-url` for proxy plugins. Plugin packages must already be installed in their base image, and their feature options must be enabled as usual. Full deployment reapplies configuration and requires the appropriate installation options; a fresh checkout does not inherit another controller's saved settings.
+
+### Prepare images separately
+
+Omit `--deploy` to prepare images without operating services. The original `--pr`, `--pr-url`, `--component` and repository selectors remain available. `--component` defaults to `foreman` for `deploy-packit` and `foreman-proxy` for `deploy-proxy-packit`. Numeric `--pr` accepts `--repo-org` and `--repo-name`. Repeated `--pr-url` options combine builds for that component, while `--foreman-pr-url` and `--proxy-pr-url` group both components explicitly.
+
+`--base-image` chooses the legacy component's build source. Image variables supply the configured base/output defaults. Preparation can use another existing inventory host through `--target-host`; full deployment uses `quadlet` or `proxy`.
+
+All builds finish before an existing target is stopped for full deployment. A failed build prevents deployment. These commands require access to image registries and RPM repositories. Run `forge test` separately for application integration tests.
