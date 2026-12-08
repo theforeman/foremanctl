@@ -50,7 +50,7 @@ EXPECTED_FEATURES = {
         'tftp',
         'valkey',
     },
-    'satellite': (DEFAULT_FEATURES | {'rh-cloud', 'theme-satellite', 'virt-who'}) - {'content/python', 'content/deb', 'tftp'},
+    'satellite': (DEFAULT_FEATURES | {'openscap', 'rh-cloud', 'theme-satellite', 'virt-who'}) - {'content/python', 'content/deb', 'tftp'},
     'capsule': {
         'bmc',
         'container-gateway',
