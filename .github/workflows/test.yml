@@ -459,6 +459,10 @@ jobs:
             security: fips
             box: centos/stream10
           - certificate_source: default
+            certificate_algorithm: ECC
+            security: none
+            box: centos/stream10
+          - certificate_source: default
             certificate_algorithm: ML-DSA-87
             security: none
             box: centos/stream10
@@ -522,9 +526,13 @@ jobs:
       - name: Fetch auth bundle from quadlet
         run: |
           ./forge fetch-bundle proxy.example.com
-      - name: Remove old parameters, but keep certificates_source for tests
+      - name: Remove old parameters, but keep certificate settings for tests
         run: |
-          echo "certificates_source: ${{ matrix.certificate_source }}" > .var/lib/foremanctl/parameters.yaml
+          cat > .var/lib/foremanctl/parameters.yaml <<EOF
+          certificates_source: ${{ matrix.certificate_source }}
+          certificates_algorithms:
+            - ${{ matrix.certificate_algorithm }}
+          EOF
       - name: Deploy content proxy
         run: |
           ./foremanctl deploy-proxy \
