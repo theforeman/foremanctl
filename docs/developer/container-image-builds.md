@@ -41,7 +41,7 @@ The tagging rules for nightly container images:
 
 Use forge to test unreleased Foreman, Smart Proxy and plugin changes on disposable deployments. It prepares one image per selected component and can activate the images in the same command.
 
-Run forge from a controller with the checkout, its [development dependencies](../../DEVELOPMENT.md), an inventory and SSH access. Targets need configured package repositories; forge does not provision machines or need to be installed on them. Container operations run as root.
+Run forge from a controller with the checkout, its [development dependencies](../../DEVELOPMENT.md) and SSH access. Targets need configured package repositories; forge does not provision machines or need to be installed on them. Container operations run as root.
 
 | Command | Default inventory target |
 | --- | --- |
@@ -54,7 +54,7 @@ Run forge from a controller with the checkout, its [development dependencies](..
 | `--apply` | Update an existing deployment, retain its configuration and credentials, run required migrations and check readiness. |
 | `--deploy` | Run the full deployment playbook with normal deployment options. Use for fresh environments or intentional reconfiguration. |
 
-Use `--target-host` to select another inventory host for preparation or `--apply`. Full `--deploy` uses `quadlet` or `proxy`.
+For preparation or `--apply`, `--target-host` accepts an inventory host, hostname, IP address or SSH alias. Existing inventory settings are retained; unlisted hosts are added only for that invocation. Configure SSH users, keys and jump hosts in `~/.ssh/config` as for `ssh HOST`. Full `--deploy` requires inventory host `quadlet` or `proxy`.
 
 ### Update an existing server
 

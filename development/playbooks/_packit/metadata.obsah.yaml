@@ -58,7 +58,7 @@ variables:
       - foreman-proxy
     persist: false
   target_host:
-    help: Inventory host to build on. Defaults to quadlet for deploy-packit and proxy for deploy-proxy-packit.
+    help: Inventory host, hostname, IP address or SSH alias. Defaults to quadlet for deploy-packit and proxy for deploy-proxy-packit.
     action: store
   deploy_packit_pr:
     parameter: --pr

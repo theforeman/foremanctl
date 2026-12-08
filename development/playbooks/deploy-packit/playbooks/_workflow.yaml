@@ -3,6 +3,9 @@
   hosts: localhost
   gather_facts: false
   any_errors_fatal: true
+  vars:
+    deploy_packit_normal_target: "{{ 'proxy' if deploy_packit_deployment == 'proxy' else 'quadlet' }}"
+    deploy_packit_target_host: "{{ target_host | default(deploy_packit_normal_target, true) }}"
   tasks:
     - name: Normalize legacy and grouped PR options
       ansible.builtin.import_tasks: ../tasks/requests.yaml
@@ -10,12 +13,15 @@
     - name: Validate the deployment target and requested components
       ansible.builtin.assert:
         that:
-          - deploy_packit_target_host in groups['all']
+          - target_host | default('', true) | length > 0 or deploy_packit_target_host in groups['all']
+          - deploy_packit_target_host not in groups
           - >-
             deploy_packit_requests.values() | flatten | length > 0 or deploy_packit_images.values() | select | list | length > 0
           - deploy_packit_deployment != 'proxy' or deploy_packit_requests.foreman | length == 0
           - deploy_packit_deployment != 'proxy' or deploy_packit_images.foreman | length == 0
-          - not (deploy_packit_deploy | default(false) | bool) or deploy_packit_target_host == deploy_packit_normal_target
+          - >-
+            not (deploy_packit_deploy | default(false) | bool)
+            or (deploy_packit_target_host == deploy_packit_normal_target and deploy_packit_target_host in groups['all'])
           - not (deploy_packit_deploy | default(false) | bool) or not (air_gapped | default(false) | bool)
           - >-
             not (deploy_packit_deploy | default(false) | bool)
@@ -23,15 +29,19 @@
             or (deploy_packit_requests['foreman-proxy'] | length == 0 and deploy_packit_images['foreman-proxy'] | length == 0)
             or 'foreman-proxy' in features | default([])
         fail_msg: >-
-          Configure the target inventory host and supply PRs or images for its components.
+          Supply one target hostname, IP address, SSH alias or inventory host, and PRs or images for its components.
+          Without --target-host, configure {{ deploy_packit_normal_target }} in the inventory.
           --deploy uses {{ deploy_packit_normal_target }}, requires registry access,
           and requires --add-feature foreman-proxy when preparing a server's local proxy.
-      vars:
-        deploy_packit_normal_target: "{{ 'proxy' if deploy_packit_deployment == 'proxy' else 'quadlet' }}"
-        deploy_packit_target_host: "{{ target_host | default(deploy_packit_normal_target, true) }}"
+
+    - name: Select the target for this invocation without changing inventory files
+      ansible.builtin.add_host:
+        name: "{{ deploy_packit_target_host }}"
+        groups: forge_packit_targets
+      changed_when: false
 
 - name: Prepare the requested component images
-  hosts: "{{ target_host | default('proxy' if deploy_packit_deployment | default('server') == 'proxy' else 'quadlet', true) }}"
+  hosts: forge_packit_targets
   gather_facts: false
   any_errors_fatal: true
   vars_files:

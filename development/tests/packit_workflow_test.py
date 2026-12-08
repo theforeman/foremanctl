@@ -80,6 +80,7 @@ def _run_workflow(parser, tmp_path, command, options, projects, images, fail_bui
     proxy = command == 'deploy-proxy-packit'
     arguments = [command] + options
     action = 'deploy' if '--deploy' in options else 'apply' if '--apply' in options else 'prepare'
+    target = options[options.index('--target-host') + 1] if '--target-host' in options else 'proxy' if proxy else 'quadlet'
     expected_bases = {name: images.get(name, f'quay.io/foreman/{name}:nightly') for name in projects}
     args = parser.parse_args(arguments)
     assert not validate_constraints(args.playbook.metadata, args)
@@ -87,6 +88,7 @@ def _run_workflow(parser, tmp_path, command, options, projects, images, fail_bui
     variables['stub_build_fails'] = fail_build
     variables['stub_expected_bases'] = expected_bases
     variables['stub_projects'] = projects
+    variables['stub_target'] = target
     variables['stub_plan'] = {
         'components': {key: {
             'base': base, 'target': f'quay.io/foreman/{key}:nightly', 'existing': action == 'apply',
@@ -112,6 +114,8 @@ def _run_workflow(parser, tmp_path, command, options, projects, images, fail_bui
     (defaults / 'main.yaml').write_text((ROOT / 'development/roles/deploy_packit/defaults/main.yaml').read_text())
     (role / 'main.yaml').write_text(yaml.safe_dump([
         {'name': 'Check builder mode', 'ansible.builtin.assert': {'that': [
+            'inventory_hostname == stub_target',
+            'groups["forge_packit_targets"] == [stub_target]',
             'deploy_packit_pull == (deploy_packit_deploy | default(false) and not stub_plan.components[deploy_packit_component].existing)',
             'deploy_packit_projects == stub_projects[deploy_packit_component]',
             'deploy_packit_component == deploy_packit_request.key',
@@ -126,7 +130,7 @@ def _run_workflow(parser, tmp_path, command, options, projects, images, fail_bui
     hosts = ('localhost', 'quadlet', 'proxy')
     inventory.write_text(yaml.safe_dump({'all': {
         'hosts': {name: {'ansible_connection': 'local'} for name in hosts},
-        'vars': {'ansible_python_interpreter': sys.executable, 'ansible_become': False},
+        'vars': {'ansible_connection': 'local', 'ansible_python_interpreter': sys.executable, 'ansible_become': False},
     }}))
     deployment = tmp_path / 'deployment.yaml'
     deployment.write_text(yaml.safe_dump([{
@@ -209,6 +213,12 @@ def test_second_component_build_failure_prevents_lifecycle_and_deployment(run_wo
 def test_image_only_apply_prepares_only_the_requested_component(run_workflow):
     run_workflow('deploy-packit', ['--apply', '--foreman-image', FOREMAN_IMAGE],
                  {'foreman': []}, {'foreman': FOREMAN_IMAGE})
+
+
+def test_apply_accepts_a_host_outside_the_inventory(run_workflow):
+    run_workflow('deploy-proxy-packit', [
+        '--target-host', 'proxy.example.com', '--apply', '--proxy-pr-url', PROXY,
+    ], {'foreman-proxy': ['theforeman-smart-proxy-200']})
 
 
 @pytest.mark.parametrize('options', [
