@@ -49,3 +49,15 @@ Use forge to prepare images containing unreleased Foreman, Smart Proxy or plugin
 Replace the example URLs with the builds to test. `--component` defaults to `foreman`. Numeric `--pr` accepts `--repo-org` (default `theforeman`) and `--repo-name` (default `foreman` or `smart-proxy`). Use a plugin repository name to test its build; the plugin must already be installed in the base image.
 
 The configured component image variables supply the base and output name. `--base-image` overrides the build source while retaining the configured output name. Images are built in root's local Podman store on the selected inventory host. Preparation does not stop services or run migrations; activate the resulting image through the deployment's normal service or deployment workflow.
+
+### Combine dependent PRs
+
+Repeat `--pr-url` to upgrade core and plugin packages together for the selected component:
+
+```bash
+./forge deploy-packit --component foreman-proxy \
+  --pr-url https://github.com/theforeman/smart-proxy/pull/300 \
+  --pr-url https://github.com/theforeman/smart_proxy_ansible/pull/400
+```
+
+Every selected repository is enabled before one RPM upgrade transaction. Empty repositories and repository failures stop the build. Each selected PR must have compatible packages. Builds of the same package cannot merge their source changes; use a branch containing the combined changes for that package.
