@@ -1,0 +1,65 @@
+---
+- name: Select application services while leaving recurring jobs to their timers
+  ansible.builtin.set_fact:
+    deploy_packit_start_units: "{{ deploy_packit_start_units + [item.1.unit] }}"
+  loop: "{{ deploy_packit_plan.components | dict2items | subelements('value.consumers') }}"
+  when:
+    - not item.1.oneshot
+    - not item.1.unit.startswith('foreman-recurring@')
+    - not item.1.unit.endswith('@.service')
+
+- name: Start the target and restore previously active services and activators  # noqa command-instead-of-module
+  become: true
+  ansible.builtin.command:
+    argv: >-
+      {{ ['systemctl', 'start', 'foreman.target'] + deploy_packit_start_units + deploy_packit_plan.lifecycle.activators
+         + deploy_packit_plan.lifecycle.services | selectattr('active')
+           | rejectattr('unit', 'match', 'foreman-recurring@') | map(attribute='unit') | list }}
+  changed_when: true
+
+- name: Verify running image identities
+  ansible.builtin.include_tasks: verify.yaml
+
+- name: Find the deployed server CA without reading certificate contents
+  become: true
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+    get_mime: false
+  loop:
+    - /etc/pki/httpd/certs/katello-server-ca.crt
+    - /var/lib/foremanctl/certs/certs/ca-bundle.crt
+    - /var/lib/foremanctl/certs/certs/ca.crt
+  register: deploy_packit_ca
+  when: deploy_packit_deployment == 'server'
+
+- name: Read the target hostname for TLS verification
+  become: true
+  ansible.builtin.command:
+    argv: [hostname, --fqdn]
+  register: deploy_packit_hostname
+  changed_when: false
+  when: deploy_packit_deployment == 'server'
+
+- name: Wait for the deployed server API with CA and hostname verification
+  become: true
+  ansible.builtin.uri:
+    url: "https://{{ deploy_packit_hostname.stdout | trim }}/api/v2/ping"
+    ca_path: "{{ (deploy_packit_ca.results | selectattr('stat.exists') | map(attribute='item') | first) | default(omit) }}"
+    return_content: true
+  register: deploy_packit_health
+  until: >-
+    deploy_packit_health.status | default(0) == 200 and
+    deploy_packit_health.json.results.katello.services | default({}) | dict2items |
+    selectattr('value.status', 'defined') | rejectattr('value.status', 'equalto', 'ok') | list | length == 0
+  retries: 60
+  delay: 3
+  when: deploy_packit_deployment == 'server'
+
+- name: Wait for the standalone proxy listener
+  become: true
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 8443
+    timeout: 180
+  when: deploy_packit_deployment == 'proxy'

@@ -1,24 +1,44 @@
 ---
 help: |
-  Build Packit PR images, optionally deploying them with --deploy.
+  Prepare development images from Packit PRs or prebuilt images.
 
   Specify either --pr (optionally with --repo-org and --repo-name), or pass a
   GitHub pull request URL with --pr-url. Repeat --pr-url to combine PRs in a
   single RPM transaction for the selected component. Use --foreman-pr-url and
   --proxy-pr-url to combine projects for both images in the same command.
 
+  Use --foreman-image or --foreman-proxy-image for prebuilt test images,
+  optionally applying Packit PRs on top. Without PRs no Containerfile is built.
+
   Select --component foreman-proxy for Smart Proxy or its plugins.
   The Containerfile is copied to the target machine, where the image is built
-  directly in root's local Podman image store under the selected component's
-  configured image reference. Podman is installed on the target if needed.
-  Run foremanctl deploy (or deploy-proxy for a standalone proxy) against the
-  same target to deploy a quadlet that uses the built image.
+  directly in root's local Podman image store. Existing deployments supply
+  their effective base image and registry auth settings, including downstream
+  image overrides. Digest-pinned images use a separate local test tag.
+
+  Without an action flag, only prepare images. Use --apply to activate them on
+  an existing deployment, run required migrations and restart services while
+  retaining configuration. Use --deploy for a full configuration deployment.
+  Repeated runs accumulate changes on this disposable test environment.
 
 variables:
   deploy_packit_deploy:
     parameter: --deploy
-    help: Deploy after all requested images build successfully. Otherwise only build images.
+    help: Run the full deployment playbook after all requested images are prepared.
     action: store_true
+    persist: false
+  deploy_packit_apply:
+    parameter: --apply
+    help: Apply prepared images to an existing deployment, run required migrations and start services without reconfiguring it.
+    action: store_true
+    persist: false
+  deploy_packit_foreman_image:
+    parameter: --foreman-image
+    help: Foreman image reference to prepare or use as a base for Packit PRs. Accepts a tag or digest.
+    persist: false
+  deploy_packit_proxy_image:
+    parameter: --foreman-proxy-image
+    help: Smart Proxy image reference to prepare or use as a base for Packit PRs. Accepts a tag or digest.
     persist: false
   deploy_packit_foreman_urls:
     parameter: --foreman-pr-url
@@ -52,9 +72,9 @@ variables:
     parameter: --repo-name
     help: "Packit repository name for --pr. Default: foreman, or smart-proxy for the foreman-proxy component."
     persist: false
-  deploy_packit_base_image:
+  deploy_packit_cli_base_image:
     parameter: --base-image
-    help: "Base image to build from. Default: the selected component's configured image."
+    help: "Base image for the selected component. Default: its effective deployed image, or the configured image on a fresh target."
     persist: false
   deploy_packit_pr_url:
     parameter: --pr-url
@@ -64,8 +84,12 @@ variables:
 
 constraints:
   required_one_of:
-    - [deploy_packit_pr, deploy_packit_pr_url, deploy_packit_foreman_urls, deploy_packit_proxy_urls]
+    - [deploy_packit_pr, deploy_packit_pr_url, deploy_packit_foreman_urls, deploy_packit_proxy_urls,
+       deploy_packit_foreman_image, deploy_packit_proxy_image]
   mutually_exclusive:
+    - [deploy_packit_deploy, deploy_packit_apply]
     - [deploy_packit_pr_url, deploy_packit_pr]
     - [deploy_packit_pr_url, deploy_packit_repo_org]
     - [deploy_packit_pr_url, deploy_packit_repo_name]
+    - [deploy_packit_cli_base_image, deploy_packit_foreman_image]
+    - [deploy_packit_cli_base_image, deploy_packit_proxy_image]

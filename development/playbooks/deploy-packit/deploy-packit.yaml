@@ -7,3 +7,13 @@
 - name: Deploy the prepared Packit images
   ansible.builtin.import_playbook: ../../../src/playbooks/deploy/deploy.yaml
   when: deploy_packit_deploy | default(false) | bool
+
+- name: Verify the deployed test images
+  hosts: quadlet
+  gather_facts: false
+  tasks:
+    - name: Verify container image identities
+      ansible.builtin.include_role:
+        name: deploy_packit
+        tasks_from: verify.yaml
+      when: deploy_packit_deploy | default(false) | bool

@@ -1,0 +1,36 @@
+---
+- name: Read current consumer units, including freshly deployed consumers
+  become: true
+  packit_quadlet_info:
+    components: "{{ deploy_packit_discovery_components }}"
+  register: deploy_packit_observed
+
+- name: Require the primary container for every selected component
+  ansible.builtin.assert:
+    that:
+      - item.key ~ '.service' in item.value.consumers | map(attribute='unit') | list
+    fail_msg: Deployment created no supported primary Quadlet consumer.
+  loop: "{{ deploy_packit_observed.components | dict2items }}"
+
+- name: Verify actual running container image IDs
+  become: true
+  ansible.builtin.command:
+    argv: [podman, container, inspect, --format, "{{ '{{.State.Running}} {{.Image}}' }}", "{{ item.1.container }}"]
+  loop: "{{ deploy_packit_observed.components | dict2items | subelements('value.consumers') }}"
+  loop_control:
+    label: "{{ item.1.unit }}"
+  register: deploy_packit_container_image
+  changed_when: false
+  until: >-
+    deploy_packit_container_image.rc == 0 and
+    deploy_packit_container_image.stdout | trim | replace('sha256:', '') == 'true ' ~
+    deploy_packit_prepared_ids[item.0.key]
+  retries: 60
+  delay: 3
+  when:
+    - not item.1.oneshot
+    - not item.1.unit.startswith('foreman-recurring@')
+    - not item.1.unit.endswith('@.service')
+    - >-
+      item.1.running or item.1.unit == item.0.key ~ '.service' or
+      item.1.unit in deploy_packit_plan.components[item.0.key].consumers | selectattr('running') | map(attribute='unit') | list

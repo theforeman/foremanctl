@@ -1,0 +1,50 @@
+---
+- name: Check the managed file namespace
+  ansible.builtin.assert:
+    that:
+      - >-
+        deploy_packit_file is match('^' ~ (deploy_packit_quadlet_dir | regex_escape) ~
+        '/[\w.@-]+\.container\.d/' ~ (deploy_packit_override | regex_escape) ~ '$')
+    fail_msg: Refusing a path outside forge's owned container drop-in namespace.
+
+- name: Inspect the proposed file without following a file symlink
+  become: true
+  ansible.builtin.stat:
+    path: "{{ deploy_packit_file }}"
+    follow: false
+    get_checksum: false
+    get_mime: false
+  register: deploy_packit_file_stat
+
+- name: Reject file symlinks
+  ansible.builtin.assert:
+    that:
+      - not (deploy_packit_file_stat.stat.islnk | default(false))
+
+- name: Read the existing file for ownership verification
+  become: true
+  ansible.builtin.slurp:
+    src: "{{ deploy_packit_file }}"
+  register: deploy_packit_file_contents
+  when: deploy_packit_file_stat.stat.exists
+
+- name: Refuse to replace unowned files
+  ansible.builtin.assert:
+    that:
+      - (deploy_packit_file_contents.content | b64decode).startswith(deploy_packit_marker)
+    fail_msg: Refusing to replace a file without the forge ownership marker.
+  when: deploy_packit_file_stat.stat.exists
+
+- name: Inspect the parent directory through directory symlinks
+  become: true
+  ansible.builtin.stat:
+    path: "{{ deploy_packit_file | dirname }}"
+    follow: true
+    get_checksum: false
+    get_mime: false
+  register: deploy_packit_parent_stat
+
+- name: Remember existing directories so activation preserves their permissions
+  ansible.builtin.set_fact:
+    deploy_packit_existing_directories: >-
+      {{ deploy_packit_existing_directories | combine({deploy_packit_file | dirname: deploy_packit_parent_stat.stat.exists}) }}
