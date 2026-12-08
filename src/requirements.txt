@@ -1,4 +1,5 @@
-obsah >= 1.11.1
+# Temporary until https://github.com/theforeman/obsah/pull/153 is released.
+obsah @ git+https://github.com/ofedoren/obsah.git@6cab91955dd0fd62047ff23d441f469c8c151a04
 argcomplete
 requests
 requests-oauthlib
