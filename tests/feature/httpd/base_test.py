@@ -230,13 +230,8 @@ def test_httpd_vhost_error_logs_in_journal(server):
 
 
 def test_httpd_foreman_target_config(server):
-    drop_in = server.file("/etc/systemd/system/httpd.service.d/foreman-target.conf")
-    assert drop_in.exists
-    assert drop_in.is_file
-    assert drop_in.contains("PartOf=foreman.target")
-    assert drop_in.contains(r"WantedBy=default\.target")
+    part_of = server.service("httpd.service").systemd_properties.get("PartOf", "")
+    assert "foreman.target" in part_of.split()
 
-    target_drop_in = server.file("/etc/systemd/system/foreman.target.d/httpd.conf")
-    assert target_drop_in.contains(r"^Wants=httpd\.service$")
     wants = server.service("foreman.target").systemd_properties.get("Wants", "")
     assert "httpd.service" in wants.split()

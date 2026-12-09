@@ -118,14 +118,11 @@
   notify:
     - Restart httpd
 
-- name: Create systemd drop-in directories for httpd and foreman.target
+- name: Create systemd drop-in directory for httpd
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: /etc/systemd/system/httpd.service.d
     state: directory
     mode: "0755"
-  loop:
-    - /etc/systemd/system/httpd.service.d
-    - /etc/systemd/system/foreman.target.d
 
 - name: Stop httpd with foreman.target
   ansible.builtin.copy:

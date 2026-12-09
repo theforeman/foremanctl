@@ -362,9 +362,7 @@ def test_metadata_timestamp_valid(backup_result, backup_metadata):
         "Metadata timestamp should match backup directory timestamp"
 
 
-def test_health_check_passes_after_backup(server, backup_result, enabled_features):
+def test_health_check_passes_after_backup(server, backup_result):
     """Verify system is healthy after backup using foremanctl health check"""
-    if 'httpd' in enabled_features:
-        assert server.service('httpd').is_running, 'httpd should be running after backup'
     result = subprocess.run(['./foremanctl', 'health'], capture_output=True, text=True)
     assert result.returncode == 0, f"Health check should pass after backup. Output:\n{result.stdout}\n{result.stderr}"

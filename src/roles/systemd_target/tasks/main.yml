@@ -11,6 +11,12 @@
       [Install]
       WantedBy=default.target
 
+- name: Create systemd drop-in directory for foreman.target
+  ansible.builtin.file:
+    path: /etc/systemd/system/foreman.target.d
+    state: directory
+    mode: '0755'
+
 - name: Run daemon reload to load new target
   ansible.builtin.systemd:
     daemon_reload: true
