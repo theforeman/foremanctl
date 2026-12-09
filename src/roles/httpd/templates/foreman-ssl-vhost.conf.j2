@@ -4,6 +4,11 @@
   ServerAlias {{ httpd_alias }}
 {% endfor %}
 
+  ## ML-DSA client certificates are forwarded as the SSL-CLIENT-CERT /
+  ## X_RHSM_SSL_CLIENT_CERT request header, which exceeds Apache's default
+  ## LimitRequestFieldSize (8190 bytes) and causes HTTP 400. Raise the limit.
+  LimitRequestFieldSize 65536
+
   ## Load additional static includes
   IncludeOptional "/etc/httpd/conf.d/05-foreman-ssl.d/*.conf"
 
