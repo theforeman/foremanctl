@@ -211,6 +211,8 @@ There are multiple use cases from the users perspective that dictate what parame
 
 | Installer Parameter | Description | Module | Puppet Parameter |
 | ------------------- | ----------- | ------ | ---------------- |
+| `--foreman-proxy-plugin-openscap-ansible-module` | Install the Ansible role for deploying OpenSCAP policies | foreman_proxy::plugin::openscap | ansible_module |
+| `--foreman-proxy-plugin-openscap-puppet-module` | Install the Puppet module for deploying OpenSCAP policies | foreman_proxy::plugin::openscap | puppet_module |
 | `--foreman-proxy-fqdn` | FQDN of the foreman proxy | foreman_proxy | fqdn |
 | `--foreman-proxy-register-in-foreman` | | foreman_proxy | register_in_foreman |
 | `--foreman-proxy-trusted-hosts` | | foreman_proxy | trusted_hosts |
