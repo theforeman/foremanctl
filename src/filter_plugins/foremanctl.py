@@ -7,6 +7,7 @@ __metaclass__ = type
 import ipaddress
 import os
 import pathlib
+import shlex
 
 import yaml
 
@@ -38,6 +39,67 @@ def network_gateway(subnet, ip_version=4):
     if network.num_addresses < 2:
         raise ValueError(f'{subnet} has no usable gateway address')
     return str(network[1])
+
+
+def quadlet_environment(content, name):
+    """Read a literal [Container] Environment value from a managed Quadlet."""
+    section = None
+    value = None
+    continued_line = ''
+    for raw_line in content.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith(('#', ';')):
+            continue
+        if line.endswith('\\'):
+            continued_line += line[:-1] + ' '
+            continue
+        line = continued_line + line
+        continued_line = ''
+        if line.startswith('[') and line.endswith(']'):
+            section = line[1:-1]
+            continue
+        if section != 'Container':
+            continue
+        key, separator, assignments = line.partition('=')
+        if key.strip() != 'Environment' or not separator:
+            continue
+        if not assignments.strip():
+            value = None
+        # containers.podman's Quadlet writer uses shlex.quote for assignments.
+        try:
+            environment = shlex.split(assignments)
+        except ValueError as exc:
+            raise ValueError('Cannot parse Environment assignments in the existing Pulp Quadlet') from exc
+        for assignment in environment:
+            variable, separator, variable_value = assignment.partition('=')
+            if not separator:
+                raise ValueError('Invalid Environment assignment in the existing Pulp Quadlet')
+            if variable == name:
+                value = variable_value
+    if continued_line:
+        raise ValueError('Unfinished continuation in the existing Pulp Quadlet')
+    if value is None:
+        raise ValueError(f'{name} is missing from the existing Pulp Quadlet; refusing to reset its configuration')
+    return value
+
+
+def update_pulp_content_checksums(current, additions, removals):
+    """Apply this-run changes to a valid configured allowlist, preserving order."""
+    supported = {'md5', 'sha1', 'sha224', 'sha256', 'sha384', 'sha512'}
+    for label, checksums in [('Configured checksums', current), ('Checksum additions', additions), ('Checksum removals', removals)]:
+        if not isinstance(checksums, list) or not all(isinstance(checksum, str) for checksum in checksums):
+            raise ValueError(f'{label} must be a list of checksum names')
+        unknown = set(checksums) - supported
+        if unknown:
+            raise ValueError(f'{label} contain unsupported algorithms: {", ".join(sorted(unknown))}')
+    conflicts = set(additions) & set(removals)
+    if conflicts:
+        raise ValueError(f'Cannot add and remove the same Pulp checksum in one deployment: {", ".join(sorted(conflicts))}')
+    if 'sha256' not in current:
+        raise ValueError("The configured Pulp content checksums must include sha256; refusing to reset an invalid configuration")
+    if 'sha256' in removals:
+        raise ValueError("Cannot remove sha256: Pulp's content-addressable storage requires it")
+    return list(dict.fromkeys(checksum for checksum in current + additions if checksum not in removals))
 
 
 def loopback_addresses(addresses):
@@ -193,4 +255,6 @@ class FilterModule(object):
             'to_postgresql_databases': to_postgresql_databases,
             'to_postgresql_users': to_postgresql_users,
             'network_gateway': network_gateway,
+            'quadlet_environment': quadlet_environment,
+            'update_pulp_content_checksums': update_pulp_content_checksums,
         }

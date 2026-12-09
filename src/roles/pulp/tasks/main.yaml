@@ -1,17 +1,6 @@
 ---
-- name: Validate allowed Pulp content checksums
-  ansible.builtin.assert:
-    that:
-      - pulp_allowed_content_checksums is sequence
-      - pulp_allowed_content_checksums is not string
-      - pulp_allowed_content_checksums is not mapping
-      - "'sha256' in pulp_allowed_content_checksums"
-      - pulp_allowed_content_checksums | difference(['md5', 'sha1', 'sha224', 'sha256', 'sha384', 'sha512']) | length == 0
-    fail_msg: >-
-      Pulp's allowed content checksums must be a list containing only md5, sha1, sha224, sha256, sha384, or sha512.
-      The list must include sha256 because Pulp's content-addressable storage requires it.
-      Use --pulp-allowed-content-checksums to provide the complete comma-separated list.
-    quiet: true
+- name: Configure allowed Pulp content checksums
+  ansible.builtin.include_tasks: checksums.yaml
 
 - name: Deploy pulp image
   ansible.builtin.include_tasks: image.yaml
@@ -231,6 +220,7 @@
     name: "{{ pulp_api_container_name }}"
     image: pulp.image
     state: quadlet
+    quadlet_dir: "{{ pulp_quadlet_dir }}"
     sdnotify: true
     command: pulp-api
     network: "{{ pulp_networks }}"
@@ -273,6 +263,7 @@
     name: "{{ pulp_content_container_name }}"
     image: pulp.image
     state: quadlet
+    quadlet_dir: "{{ pulp_quadlet_dir }}"
     sdnotify: true
     command: pulp-content
     network: "{{ pulp_networks }}"
@@ -309,6 +300,7 @@
     quadlet_filename: "{{ pulp_worker_container_name }}@"
     image: pulp.image
     state: quadlet
+    quadlet_dir: "{{ pulp_quadlet_dir }}"
     command: pulp-worker
     network: "{{ pulp_networks }}"
     hostname: "pulp-worker-%i.{{ ansible_facts['hostname'] }}.local"
@@ -340,8 +332,8 @@
 - name: Create Pulp Worker Container instances
   ansible.builtin.file:
     state: link
-    src: "/etc/containers/systemd/{{ pulp_worker_container_name }}@.container"
-    dest: "/etc/containers/systemd/{{ item }}.container"
+    src: "{{ pulp_quadlet_dir }}/{{ pulp_worker_container_name }}@.container"
+    dest: "{{ pulp_quadlet_dir }}/{{ item }}.container"
   loop: "{{ pulp_worker_services }}"
 
 - name: Create pulp-worker.target
@@ -360,6 +352,7 @@
   containers.podman.podman_container:
     name: pulpcore-manager-migrate
     state: quadlet
+    quadlet_dir: "{{ pulp_quadlet_dir }}"
     image: pulp.image
     sdnotify: false
     command: pulpcore-manager migrate --noinput
@@ -382,6 +375,7 @@
   containers.podman.podman_container:
     name: pulpcore-manager-admin-password
     state: quadlet
+    quadlet_dir: "{{ pulp_quadlet_dir }}"
     image: pulp.image
     sdnotify: false
     command: pulpcore-manager reset-admin-password --random

@@ -1,0 +1,56 @@
+---
+- name: Discover configured Pulp content checksums unless explicitly resetting
+  when: not pulp_content_checksums_reset
+  block:
+    - name: Inspect existing Pulp API Quadlet
+      ansible.builtin.stat:
+        path: "{{ pulp_quadlet_dir }}/{{ pulp_api_container_name }}.container"
+        get_checksum: false
+        get_mime: false
+      register: _pulp_api_quadlet
+
+    - name: Check whether Pulp was already configured without its API Quadlet
+      when: not _pulp_api_quadlet.stat.exists
+      block:
+        - name: Inspect other Pulp Quadlets
+          ansible.builtin.stat:
+            path: "{{ item }}"
+            get_checksum: false
+            get_mime: false
+          loop:
+            - "{{ pulp_quadlet_dir }}/{{ pulp_content_container_name }}.container"
+            - "{{ pulp_quadlet_dir }}/{{ pulp_worker_container_name }}@.container"
+          register: _pulp_other_quadlets
+
+        - name: Require the API Quadlet when other Pulp Quadlets exist
+          ansible.builtin.assert:
+            that:
+              - _pulp_other_quadlets.results | selectattr('stat.exists') | list | length == 0
+            fail_msg: >-
+              {{ pulp_quadlet_dir }}/{{ pulp_api_container_name }}.container is missing, but other Pulp Quadlets exist.
+              Restore the API Quadlet before deploying, or explicitly use --reset-pulp-allowed-content-checksums.
+            quiet: true
+
+    - name: Read existing Pulp API Quadlet
+      ansible.builtin.slurp:
+        src: "{{ pulp_quadlet_dir }}/{{ pulp_api_container_name }}.container"
+      register: _pulp_api_quadlet_content
+      when: _pulp_api_quadlet.stat.exists
+
+- name: Resolve allowed Pulp content checksums
+  ansible.builtin.set_fact:
+    pulp_allowed_content_checksums: >-
+      {{
+        _pulp_current_content_checksums
+        | update_pulp_content_checksums(pulp_content_checksums_to_add, pulp_content_checksums_to_remove)
+      }}
+  vars:
+    _pulp_current_content_checksums: >-
+      {{
+        (
+          _pulp_api_quadlet_content.content | b64decode
+          | quadlet_environment('PULP_ALLOWED_CONTENT_CHECKSUMS') | from_yaml
+        )
+        if not pulp_content_checksums_reset and _pulp_api_quadlet.stat.exists
+        else pulp_default_content_checksums
+      }}

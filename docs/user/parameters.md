@@ -53,7 +53,9 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--initial-location` | Name of an initial location | `--foreman-initial-location` |
 | `--foreman-puma-workers` | Number of workers for Puma | `--foreman-foreman-service-puma-workers` |
 | `--pulp-worker-count` | Number of pulp workers | `--foreman-proxy-content-pulpcore-worker-count` |
-| `--pulp-allowed-content-checksums` | Complete comma-separated list of allowed Pulp content checksum algorithms. Supported values: `md5`, `sha1`, `sha224`, `sha256`, `sha384`, `sha512`; `sha256` is required. Defaults to `sha1,sha224,sha256,sha384,sha512`. Available on `deploy` and `deploy-proxy`. | `--foreman-proxy-content-pulpcore-allowed-content-checksums` |
+| `--add-pulp-allowed-content-checksum` | Enable a Pulp content checksum without changing the other allowed algorithms. Repeatable on `deploy` and `deploy-proxy`. Supported values: `md5`, `sha1`, `sha224`, `sha256`, `sha384`, `sha512`. | `--foreman-proxy-content-pulpcore-allowed-content-checksums` |
+| `--remove-pulp-allowed-content-checksum` | Disable a Pulp content checksum without changing the other allowed algorithms. Repeatable on `deploy` and `deploy-proxy`. Cannot remove `sha256`. | `--foreman-proxy-content-pulpcore-allowed-content-checksums` |
+| `--reset-pulp-allowed-content-checksums` | Restore the default checksum baseline (`sha1,sha224,sha256,sha384,sha512`), then apply any add/remove options. Re-enables SHA1 and excludes MD5 from the baseline. Available on `deploy` and `deploy-proxy`. | |
 | `--tuning` | Sets the tuning profile | `--tuning` |
 | `--air-gapped` | Enables air-gapped deployment using preloaded container images. |
 | `--content-import-path` | Extra file path that Pulp can use for content imports | `--foreman-proxy-content-pulpcore-additional-import-paths` |
@@ -66,28 +68,60 @@ There are multiple use cases from the users perspective that dictate what parame
 
 #### Pulp content checksums
 
-Use `--pulp-allowed-content-checksums` to replace the entire allowed list, rather
-than adding algorithms to the defaults or a previously configured list. For
-example, to explicitly disable SHA1:
+Use `--add-pulp-allowed-content-checksum` and
+`--remove-pulp-allowed-content-checksum` to change individual algorithms while
+preserving the rest of the configured list. For example, to enable MD5 for legacy
+content and explicitly disable SHA1:
 
 ```console
-foremanctl deploy --pulp-allowed-content-checksums sha224,sha256,sha384,sha512
+foremanctl deploy \
+  --add-pulp-allowed-content-checksum md5 \
+  --remove-pulp-allowed-content-checksum sha1
 ```
 
-To enable MD5 for legacy content while retaining all default algorithms:
+Both options may be repeated for multiple algorithms and are available on
+`deploy` and `deploy-proxy`. Repeating the same addition or removal is harmless.
+An algorithm removed on an earlier deployment can be re-enabled with the add
+option. Adding and removing the same algorithm in one run is rejected, as is
+removing `sha256`, which Pulp requires for its content-addressable storage.
+
+On an existing deployment, foremanctl reads the current allowed list from
+`/etc/containers/systemd/pulp-api.container` before rewriting any Pulp Quadlets.
+It applies the requested changes to the API, content, and worker definitions and
+restarts affected services. With no checksum options, the configured list is
+preserved. This also works when the container has been deleted but its Quadlet
+file remains.
+
+On a fresh installation with no Pulp Quadlets, the starting list remains
+`sha1,sha224,sha256,sha384,sha512`; MD5 is opt-in. The add/remove options can also
+be used on the first deployment. If an existing API Quadlet cannot be read or
+its checksum configuration is invalid, deployment fails instead of silently
+using defaults. A missing API Quadlet while other Pulp Quadlets exist is also
+an error, unless an explicit reset is requested.
+
+To intentionally restore the default list, use:
 
 ```console
-foremanctl deploy --pulp-allowed-content-checksums md5,sha1,sha224,sha256,sha384,sha512
+foremanctl deploy --reset-pulp-allowed-content-checksums
 ```
 
-Omitting this option reuses the persisted list. If no list has been configured,
-the default remains `sha1,sha224,sha256,sha384,sha512`; MD5 is opt-in. The same
-option is available on `deploy-proxy`.
+**Resetting restores SHA1 and removes MD5 from the starting list.** Any add/remove
+options are applied afterward, regardless of their order on the command line.
+For example, reset to defaults but exclude SHA1:
 
-Whitespace around entries is trimmed and duplicate values are removed. Empty
-entries and unsupported algorithm names are rejected. The list must include
-`sha256`, which Pulp requires for its content-addressable storage; it is never
-silently added back.
+```console
+foremanctl deploy \
+  --reset-pulp-allowed-content-checksums \
+  --remove-pulp-allowed-content-checksum sha1
+```
+
+Reset skips reading the previous checksum configuration, so it can also recover
+when that configuration is missing, unreadable, or malformed. It does not bypass
+the `sha256` requirement or other validation.
+
+The add/remove and reset requests are not persisted in `parameters.yaml`.
+The resulting configuration is retained in the Pulp Quadlet files, so keep
+those files when recreating containers.
 
 Changing the algorithms on an existing deployment may also require rehashing
 stored artifacts with Pulp's `handle-artifact-checksums` management command.

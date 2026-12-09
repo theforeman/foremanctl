@@ -19,6 +19,7 @@ pulp_volumes: >-
 pulp_api_container_name: pulp-api
 pulp_content_container_name: pulp-content
 pulp_worker_container_name: pulp-worker
+pulp_quadlet_dir: /etc/containers/systemd
 
 pulp_api_listen_stream: localhost:24817
 pulp_content_listen_stream: localhost:24816
@@ -30,12 +31,16 @@ pulp_pulp_url: "http://{{ pulp_name }}:24817"
 # Pulp's own hostnames accepted in HTTP Host headers (Django ALLOWED_HOSTS).
 pulp_allowed_hosts: "{{ [pulp_name, 'localhost'] + (server_aliases | default([])) }}"
 
-pulp_allowed_content_checksums:
+# Used on a fresh installation or explicit reset; otherwise start from the API Quadlet.
+pulp_default_content_checksums:
   - sha1
   - sha224
   - sha256
   - sha384
   - sha512
+pulp_content_checksums_reset: false
+pulp_content_checksums_to_add: []
+pulp_content_checksums_to_remove: []
 
 pulp_enable_analytics: false
 pulp_mirror: false

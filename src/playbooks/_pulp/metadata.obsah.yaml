@@ -1,15 +1,33 @@
 ---
 variables:
-  pulp_allowed_content_checksums:
+  pulp_content_checksums_reset:
+    parameter: --reset-pulp-allowed-content-checksums
     help: >-
-      Complete comma-separated list of allowed Pulp content checksums. Replaces the previous list.
-      Must include sha256. Defaults to sha1,sha224,sha256,sha384,sha512.
-    type: CommaSeparatedList
+      Reset allowed Pulp content checksums to sha1,sha224,sha256,sha384,sha512 before applying additions/removals.
+      Re-enables sha1 and disables md5 in the starting list.
+    action: store_true
+    persist: false
+  pulp_content_checksums_to_add:
+    parameter: --add-pulp-allowed-content-checksum
+    help: Enable a Pulp content checksum without changing the other allowed checksums. May be specified multiple times.
+    action: append_unique
+    persist: false
     choices:
       - md5
       - sha1
       - sha224
       - sha256
+      - sha384
+      - sha512
+  pulp_content_checksums_to_remove:
+    parameter: --remove-pulp-allowed-content-checksum
+    help: Disable a Pulp content checksum without changing the other allowed checksums. May be specified multiple times. Cannot remove sha256.
+    action: append_unique
+    persist: false
+    choices:
+      - md5
+      - sha1
+      - sha224
       - sha384
       - sha512
   pulp_worker_count:
