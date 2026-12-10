@@ -27,6 +27,25 @@ DEFAULT_FEATURES = {
     'webhooks',
 }
 
+RESTORE_FEATURES = {
+    'candlepin',
+    'content/ansible',
+    'content/container',
+    'content/deb',
+    'content/python',
+    'content/rpm',
+    'dynflow',
+    'foreman',
+    'foreman-proxy',
+    'hammer',
+    'httpd',
+    'katello',
+    'pulp',
+    'remote-execution',
+    'tasks',
+    'valkey',
+}
+
 EXPECTED_FEATURES = {
     'default': DEFAULT_FEATURES,
     'default-iop': DEFAULT_FEATURES | {'iop', 'rh-cloud'},
@@ -34,6 +53,7 @@ EXPECTED_FEATURES = {
     'default-kea-iop': DEFAULT_FEATURES | {'dhcp', 'iop', 'rh-cloud'},
     'upgrade': ((DEFAULT_FEATURES | {'iop', 'rh-cloud'}) - {'ansible', 'webhooks'}),
     'migration': DEFAULT_FEATURES,
+    'restore': RESTORE_FEATURES,
     'proxy': {
         'bmc',
         'container-gateway',
