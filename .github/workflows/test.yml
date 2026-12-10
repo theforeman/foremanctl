@@ -184,6 +184,28 @@ jobs:
       - name: Run tests
         run: |
           ./forge test --pytest-args="--featureset=${{ matrix.box == 'centos/stream10' && matrix.database == 'internal' && (matrix.iop == 'enabled' && 'default-kea-iop' || 'default-kea') || (matrix.iop == 'enabled' && 'default-iop' || 'default') }}"
+      - name: Test PostgreSQL maintenance on the disposable VM
+        if: matrix.box == 'centos/stream10' && matrix.database == 'internal' && matrix.security == 'none' && matrix.certificate_source == 'default' && matrix.iop == 'enabled'
+        env:
+          FOREMANCTL_REINDEX_INTEGRATION: "1"
+        run: |
+          mkdir -p .tmp/postgresql-reindex
+          ./forge test --pytest-args="tests/integration/postgresql_reindex_test.py -vv --junitxml=.tmp/postgresql-reindex/junit.xml --basetemp=.tmp/postgresql-reindex/pytest"
+          python - <<'PYTHON'
+          import xml.etree.ElementTree as ET
+          suites = list(ET.parse('.tmp/postgresql-reindex/junit.xml').getroot().iter('testsuite'))
+          assert sum(int(s.attrib['tests']) for s in suites) >= 8
+          assert all(int(s.attrib[key]) == 0 for s in suites for key in ('skipped', 'failures', 'errors'))
+          PYTHON
+      - name: Archive PostgreSQL maintenance diagnostics
+        if: always() && (matrix.box == 'centos/stream10' && matrix.database == 'internal' && matrix.security == 'none' && matrix.certificate_source == 'default' && matrix.iop == 'enabled')
+        uses: actions/upload-artifact@v7
+        with:
+          name: postgresql-reindex-${{ env.ARTIFACT_SUFFIX }}
+          path: |
+            .tmp/postgresql-reindex/junit.xml
+            .tmp/postgresql-reindex/pytest/**/ansible-*.log
+          include-hidden-files: true
       - name: Run smoker
         run: |
           ./forge smoker

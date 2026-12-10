@@ -3,6 +3,27 @@ Foremanctl contains several "check_*" roles which are used to assist playbooks i
 
 Please update this file as check usage evolves.
 
+During `deploy` and `deploy-proxy`, the `postgresql` role prepares the database.
+The following `postgresql_bpchar_reindex` role owns the PostgreSQL 16.16 bpchar
+workaround: it discovers retained indexes, stops applications for a nonempty
+plan, rebuilds indexes, records completion, and invokes the shared
+`checks/tasks/database_indexes.yml`. Callers do not supply a discovered plan.
+Other preflight checks, including external connectivity, run before setup.
+
+Application shutdown is an explicit deployment policy. Ordinary `REINDEX` takes
+locks, but PostgreSQL does not require stopping services. Foremanctl quiesces its
+applications before repair and leaves them stopped if rebuilding fails, avoiding
+blocked application requests and continued use of unrepaired indexes. Production
+and development callers explicitly start `foreman.target` after successful
+application deployment. Empty plans add no outage. This also covers existing
+16.16 clusters redeployed without a version change; the workaround does not rely
+on the operator having stopped services for a major upgrade.
+
+Database-only provisioning invokes the same role with
+`postgresql_bpchar_reindex_manage_services: false`, without Foreman services or
+application index checks. The `checks` command and backup preflight continue to
+validate indexes without performing repairs.
+
 ## Check Descriptions
 ### check_database_connection
 - **Description**: Validates PostgreSQL connectivity for external Foreman and Candlepin databases using configured credentials and SSL settings.

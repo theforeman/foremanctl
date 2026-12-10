@@ -1,0 +1,4 @@
+---
+postgresql_bpchar_reindex_marker: "{{ postgresql_data_dir | default('/var/lib/pgsql/data') }}/.foremanctl-bpchar-reindex-16"
+# Database-only provisioners have no Foreman application target.
+postgresql_bpchar_reindex_manage_services: true

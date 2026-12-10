@@ -9,13 +9,8 @@
   when: enabled_features | has_feature('cloud-connector')
 
 - name: Run database index integrity checks
-  ansible.builtin.include_role:
-    name: check_database_index
-  vars:
-    check_database_index_database: "{{ item.database }}"
-  loop: "{{ checks_databases }}"
-  no_log: true
-  when: database_mode == 'internal'
+  ansible.builtin.include_tasks: database_indexes.yml
+  when: checks_database_indexes
 
 - name: Report status of checks
   ansible.builtin.fail:

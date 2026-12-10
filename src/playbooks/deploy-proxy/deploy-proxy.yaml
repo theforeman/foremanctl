@@ -19,6 +19,8 @@
     - role: checks
       vars:
         checks_databases: "{{ all_databases }}"
+        # Run index checks after PostgreSQL has repaired indexes from old images.
+        checks_database_indexes: false
     - role: certificates
     - role: certificate_checks
       vars:
@@ -31,6 +33,9 @@
       vars:
         systemd_target_start: false
     - role: postgresql
+      when:
+        - database_mode == 'internal'
+    - role: postgresql_bpchar_reindex
       when:
         - database_mode == 'internal'
     - role: valkey
@@ -46,6 +51,8 @@
       when:
         - "enabled_features | has_feature('foreman-proxy')"
     - role: systemd_target
+      vars:
+        systemd_target_start: true
     - role: post_install
       vars:
         post_install_foreman_ca_path: "{{ foreman_proxy_foreman_ca_certificate | default(omit) }}"

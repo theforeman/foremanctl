@@ -4,6 +4,38 @@ Foremanctl releases are locked to specific Foreman images with version-compatibl
 
 Foreman MUST be upgraded one release at a time (e.g. 3.19 -> 3.20).
 
+## PostgreSQL 16.16 index maintenance
+
+When deploying an internally managed PostgreSQL 16.16 or later 16.x image,
+Foremanctl rebuilds B-tree indexes using `bpchar_ops` or `bpchar_pattern_ops`
+before running index integrity checks or starting application services. This
+covers PostgreSQL 13-to-16 upgrades, minor image updates that retain the existing
+database directory, and existing PostgreSQL 16.16 clusters that still need repair.
+PostgreSQL changed deduplication support for these indexes in 16.16; installing
+the updated image does not repair existing indexes.
+
+Candidate discovery happens before shutdown for this repair; major PostgreSQL
+upgrades retain their existing shutdown requirements. If no indexes match, the
+repair records completion without stopping applications. Matching indexes are
+rebuilt once per database cluster. Foremanctl stops application services as
+deployment policy; PostgreSQL's ordinary `REINDEX` uses locks and does not
+require stopping services. Allow additional downtime and free space for
+rebuilding the affected indexes. If rebuilding fails, services remain stopped:
+correct the reported error and rerun the deployment command before starting
+Foreman services. Completion is recorded only after every database succeeds.
+Images older than 16.16 do not record completion or perform this maintenance.
+
+The selection includes constrained `CHAR(n)` indexes: although their values are
+safe from the PostgreSQL wrong-results bug, old deduplication metadata can still
+make `amcheck` reject them. Matching indexes are conservatively rebuilt once even
+if already compatible; checking the stored metapage flag would require additional
+inspection facilities. Indexes with `INCLUDE` columns are excluded because they
+cannot use deduplication.
+
+For externally managed databases, the database administrator must perform the
+required index maintenance after updating PostgreSQL. See the
+[PostgreSQL 16.16 release notes](https://www.postgresql.org/docs/16/release-16-16.html).
+
 Scroll to the correct procedure below which matches your installation environment type ([RPM](#upgrading-foremanctl-from-rpm-install) and [disconnected RPM](#upgrading-foremanctl-from-disconnected-rpm-install)).
 
 # Upgrading foremanctl y-stream (ex. x.1 to x.2)

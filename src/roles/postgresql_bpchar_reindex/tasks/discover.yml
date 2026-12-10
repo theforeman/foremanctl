@@ -1,0 +1,61 @@
+---
+- name: Reset PostgreSQL bpchar maintenance plan
+  ansible.builtin.set_fact:
+    postgresql_bpchar_reindex_needed: false
+    postgresql_bpchar_reindex_plan: []
+
+- name: Read PostgreSQL version and cluster identifier
+  community.postgresql.postgresql_query:
+    login_db: postgres
+    login_host: "{{ database_management_host }}"
+    login_port: "{{ database_port }}"
+    login_user: postgres
+    login_password: "{{ postgresql_admin_password }}"
+    query: |
+      SELECT current_setting('server_version_num')::integer AS version,
+             system_identifier::text AS cluster_identifier
+      FROM pg_catalog.pg_control_system();
+  register: postgresql_bpchar_reindex_server
+  changed_when: false
+
+- name: Discover pending bpchar maintenance on affected PostgreSQL releases
+  when:
+    - postgresql_bpchar_reindex_server.query_result[0].version | int >= 160016
+    - postgresql_bpchar_reindex_server.query_result[0].version | int < 170000
+  block:
+    - name: Check for completed bpchar index maintenance
+      ansible.builtin.stat:
+        path: "{{ postgresql_bpchar_reindex_marker }}"
+      register: postgresql_bpchar_reindex_marker_stat
+
+    - name: Read completed bpchar index maintenance
+      ansible.builtin.slurp:
+        src: "{{ postgresql_bpchar_reindex_marker }}"
+      register: postgresql_bpchar_reindex_completed
+      when: postgresql_bpchar_reindex_marker_stat.stat.exists
+
+    - name: Discover candidates for this PostgreSQL cluster
+      when: >-
+        (postgresql_bpchar_reindex_completed.content | default('') | b64decode | trim)
+        != postgresql_bpchar_reindex_server.query_result[0].cluster_identifier
+      block:
+        - name: Record pending bpchar index maintenance
+          ansible.builtin.set_fact:
+            postgresql_bpchar_reindex_needed: true
+
+        - name: Discover connectable databases
+          community.postgresql.postgresql_query:
+            login_db: postgres
+            login_host: "{{ database_management_host }}"
+            login_port: "{{ database_port }}"
+            login_user: postgres
+            login_password: "{{ postgresql_admin_password }}"
+            query: SELECT datname FROM pg_catalog.pg_database WHERE datallowconn ORDER BY datname
+          register: postgresql_bpchar_reindex_databases
+          changed_when: false
+
+        - name: Discover candidate indexes in each database
+          ansible.builtin.include_tasks: database.yml
+          loop: "{{ postgresql_bpchar_reindex_databases.query_result | map(attribute='datname') | list }}"
+          loop_control:
+            loop_var: postgresql_bpchar_reindex_database
