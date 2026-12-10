@@ -1,5 +1,5 @@
 ---
-- name: Setup remote named
+- name: Setup BIND
   hosts:
     - quadlet
   become: true

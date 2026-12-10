@@ -132,9 +132,9 @@ jobs:
         if: matrix.database == 'external'
         run: |
           ./forge remote-database
-      - name: Configure named
+      - name: Configure bind
         run: |
-          ./forge named
+          ./forge bind
       - name: Configure repositories
         run: |
           ./forge setup-repositories
@@ -367,9 +367,9 @@ jobs:
       - name: Start VMs
         run: |
           ./forge vms start --vms "quadlet client"
-      - name: Configure named
+      - name: Configure bind
         run: |
-          ./forge named
+          ./forge bind
       - name: Configure repositories
         run: |
           ./forge setup-repositories
@@ -580,9 +580,9 @@ jobs:
       - name: Start VMs
         run: |
           ./forge vms start --vms "quadlet client"
-      - name: Configure named
+      - name: Configure bind
         run: |
-          ./forge named
+          ./forge bind
       - name: Configure repositories
         run: |
           ./forge setup-repositories
