@@ -124,15 +124,23 @@
     state: directory
     mode: "0755"
 
-- name: Add httpd to foreman.target
+- name: Stop httpd with foreman.target
   ansible.builtin.copy:
     dest: /etc/systemd/system/httpd.service.d/foreman-target.conf
     mode: "0644"
     content: |
       [Install]
-      WantedBy=default.target foreman.target
+      WantedBy=default.target
       [Unit]
       PartOf=foreman.target
+
+- name: Start httpd with foreman.target
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/foreman.target.d/httpd.conf
+    mode: "0644"
+    content: |
+      [Unit]
+      Wants=httpd.service
 
 - name: Ensure httpd starts after foreman.socket
   ansible.builtin.copy:
