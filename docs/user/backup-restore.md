@@ -1,19 +1,6 @@
 # Backup
 
-The `foremanctl backup` command creates an offline backup of your Foreman deployment, including databases, configuration, and optionally Pulp content.
-
-## Overview
-
-The backup process performs the following steps:
-
-1. **Preflight checks** - Verifies no tasks are running and database integrity
-2. **Service shutdown** - Stops all Foreman services cleanly
-3. **Database dumps** - Creates PostgreSQL dumps of all databases
-4. **Configuration backup** - Archives foremanctl state and configuration
-5. **Content backup** - Optionally backs up Pulp content directory
-6. **Service restart** - Restores all services to running state
-
-The backup is **offline** - all Foreman services are stopped during the backup process to ensure data consistency.
+The `foremanctl backup` command creates a backup of your Foreman deployment, placing databases, configuration, and (optionally) Pulp content into a timestamped directory at a chosen location. These backups may be used with `foremanctl restore` (below) to restore a Foreman deployment to a previous state.
 
 ## Basic Usage
 
@@ -28,6 +15,15 @@ This creates a timestamped backup directory at `/var/backup/foreman-backup-YYYYM
 - Pulp content archive (`pulp-content.tar.gz`, unless `--skip-pulp-content`)
 - Snapshot files (`config.snar`, `pulp.snar`)
 - Backup metadata (`metadata.yml`)
+
+After backup completes, verify the backup with the following commands:
+```bash
+# Review metadata
+cat /var/backup/foreman-backup-YYYYMMDDTHHMMSS/metadata.yml
+
+# Verify database dumps exist
+ls -lh /var/backup/foreman-backup-YYYYMMDDTHHMMSS/*.dump
+```
 
 ## Options
 
@@ -45,6 +41,7 @@ This creates a timestamped backup directory at `/var/backup/foreman-backup-YYYYM
 | `--skip-pulp-content` | Skip backing up `/var/lib/pulp`. This is for debugging purposes or if you plan to copy `/var/lib/pulp` using other methods such as rsync or shared storage. **Warning:** You will not have a complete backup if you use this option. |
 | `--tar-volume-size SIZE` | Split compressed Pulp content archives into volumes of specified size (e.g., `5G`, `100M`). Creates multi-volume compressed archives named `pulp-content.tar.gz.part000000`, `.part000001`, etc. Provides both compression benefits AND splitting for media with size limits (DVDs, USB drives, FAT32 filesystems). See `man split` for SIZE format. |
 | `--wait-for-tasks` | Wait for running Foreman and Pulp tasks to complete instead of failing immediately. The backup will poll until all tasks finish before proceeding. |
+| `--online` | Keep the Foreman API and Pulp content available while backing up. |
 
 ## Examples
 
@@ -53,6 +50,16 @@ This creates a timestamped backup directory at `/var/backup/foreman-backup-YYYYM
 ```bash
 foremanctl backup /var/backup
 ```
+
+### Online Backup
+
+Keep the Foreman server running and serving content while backing up. API and Pulp (if applicable) remain operational during the operation. New Foreman tasks are accepted and queued.
+
+```bash
+foremanctl backup --online /var/backup
+```
+
+Note: For Pulp content, dynamic content sourcing may cause Pulp content to change during the backup. If this occurs, foremanctl will retry the backup, defaulting to three consecutive backup attempts before throwing an error.
 
 ### Backup Without Pulp Content
 
@@ -253,27 +260,30 @@ For internal databases (`--database-mode internal`), the backup verifies that al
 
 ### Service Shutdown Sequence
 
-1. Stop `foreman.target` (all Foreman services)
-2. Wait for PostgreSQL to fully stop (internal mode only)
-3. Start PostgreSQL in standalone mode for dumps (internal mode only)
+Offline mode (default):
+1. Stop `foreman.target` to shut down Foreman services.
+2. If PostgreSQL is internal, wait for it to stop.
+3. Start the internal PostgreSQL service for the database dumps.
+
+Online mode:
+1. Stop Dynflow and Pulp workers. PostgreSQL will remain running. See [Online Backup](#online-backup) for service availability and archive consistency checks.
 
 ### Database Dump
 
-Each database is dumped using `pg_dump`:
+In both modes, foremanctl waits for PostgreSQL to accept connections, then runs `pg_dump` once per database.
 
 ```bash
-pg_dump --host=<host> --port=<port> --username=<user> --format=custom --file=<backup_dir>/<name>.dump <database>
+pg_dump --host=<host> --port=<port> --username=<user> --format=custom --file=<backup_dir>/<database>.dump <database>
 ```
 
 For external databases, dumps connect to the external host. For internal databases, dumps connect to the locally-running PostgreSQL instance.
 
 ### Service Restoration
 
-After backup completes (or on failure):
+Whether the backup succeeds or fails, foremanctl restores services according to the backup mode.
 
-1. Start `foreman.target` (restores all services)
-
-Services are restored even if the backup fails to avoid leaving the system in a stopped state.
+Offline mode: Start `foreman.target`.
+Online mode: Restart workers stopped for the backup.
 
 ## Storage Requirements
 
@@ -289,21 +299,6 @@ artifacts may require approximately their original size, plus archive overhead.
 
 `--skip-pulp-content` skips backing up `/var/lib/pulp`. This option is for debugging purposes or if you plan to copy `/var/lib/pulp` in other ways, such as rsync or shared storage. **You will not have a complete backup if you use this option.**
 
-## Backup Verification
-
-After backup completes, verify the backup:
-
-```bash
-# Check backup directory
-ls -lh /var/backup/foreman-backup-*/
-
-# Review metadata
-cat /var/backup/foreman-backup-*/metadata.yml
-
-# Verify database dumps exist
-ls -lh /var/backup/foreman-backup-*/*.dump
-```
-
 ## Retention and Rotation
 
 The `foremanctl backup` command does **not** automatically delete old backups. You are responsible for:
@@ -316,7 +311,7 @@ The `foremanctl backup` command does **not** automatically delete old backups. Y
 
 # Restore
 
-The `foremanctl restore` command restores your Foreman deployment from an offline backup created with `foremanctl backup`.
+The `foremanctl restore` command restores your Foreman deployment from a backup created with `foremanctl backup`.
 
 ## Overview
 

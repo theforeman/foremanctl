@@ -2,63 +2,27 @@
 - name: Backup pulp content
   when: not skip_pulp_content | default(false)
   block:
-    - name: Find existing pulp content volume files
-      ansible.builtin.find:
-        paths: "{{ backup_dir_full }}"
-        patterns: "pulp-content.tar.gz.part*"
-      register: backup_existing_volumes
+    - name: Check for a starting Pulp incremental snapshot
+      ansible.builtin.stat:
+        path: "{{ backup_dir_full }}/pulp.snar"
+        get_checksum: false
+      register: backup_pulp_starting_snapshot
 
-    - name: Remove existing pulp content volume files
-      ansible.builtin.file:
-        path: "{{ item.path }}"
-        state: absent
-      loop: "{{ backup_existing_volumes.files }}"
-      when: backup_existing_volumes.matched > 0
-
-    - name: Backup pulp content directory with encryption keys (compressed multi-volume)  # noqa: risky-shell-pipe command-instead-of-module
-      ansible.builtin.shell:
-        cmd: >
-          set -o pipefail;
-          tar --create --gzip --file=-
-          --listed-incremental="{{ backup_dir_full }}/pulp.snar"
-          --directory="{{ backup_pulp_storage_path }}"
-          --exclude=media/exports
-          --exclude=media/imports
-          --exclude=media/sync_imports
-          media
-          database_fields.symmetric.key
-          django_secret_key
-          | split --bytes={{ tar_volume_size }} --numeric-suffixes --suffix-length=6 - "{{ backup_dir_full }}/pulp-content.tar.gz.part"
-        executable: /bin/bash
-      register: backup_pulp_content_archive
-      changed_when: true
-      when:
-        - tar_volume_size is defined
-        - tar_volume_size | length > 0
-
-    - name: Backup pulp content directory with encryption keys (single archive)  # noqa: command-instead-of-module
-      ansible.builtin.command:
-        cmd: >
-          tar --create --gzip --file="{{ backup_dir_full }}/pulp-content.tar.gz"
-          --listed-incremental="{{ backup_dir_full }}/pulp.snar"
-          --directory="{{ backup_pulp_storage_path }}"
-          --exclude=media/exports
-          --exclude=media/imports
-          --exclude=media/sync_imports
-          media
-          database_fields.symmetric.key
-          django_secret_key
-      register: backup_pulp_content_archive
-      changed_when: true
-      when: tar_volume_size is not defined or tar_volume_size | length == 0
+    - name: Run Pulp archive attempts
+      ansible.builtin.include_tasks:
+        file: pulp_archive_attempt.yaml
+      vars:
+        backup_pulp_attempts: "{{ [1, backup_pulp_consistency_max_attempts | int] | max if backup_online else 1 }}"
+      loop: "{{ range(1, backup_pulp_attempts | int + 1) | list }}"
+      loop_control:
+        loop_var: backup_pulp_attempt
 
     - name: Get pulp content archive info (single volume)
       ansible.builtin.stat:
         path: "{{ backup_dir_full }}/pulp-content.tar.gz"
+        get_checksum: false
       register: backup_pulp_content_archive_stat
-      when:
-        - backup_pulp_content_archive is succeeded
-        - tar_volume_size is not defined or tar_volume_size | length == 0
+      when: tar_volume_size is not defined or tar_volume_size | length == 0
 
     - name: Display pulp content backup completion (single volume)
       ansible.builtin.debug:
