@@ -73,11 +73,10 @@ def test_candlepin_tomcat_logs_in_journal(server):
 
 
 def test_tls(server):
-    result = server.run('podman inspect -f \'{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}\' candlepin')
-
-    candlepin_ip = result.stdout.strip()
-    result = server.run(f'nmap -sT --script +ssl-enum-ciphers -p 23443 {candlepin_ip}')
-    result = result.stdout
+    candlepin_ip = server.check_output(
+        "podman inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' candlepin"
+    ).strip()
+    result = server.check_output("nmap -sT --script +ssl-enum-ciphers -p 23443 %s", candlepin_ip)
     assert "TLSv1.3" in result
     assert "TLSv1.2" in result
 
