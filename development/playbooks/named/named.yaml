@@ -1,7 +1,7 @@
 ---
 - name: Setup remote named
   hosts:
-    - named
+    - quadlet
   become: true
   roles:
     - role: bind

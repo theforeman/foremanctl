@@ -247,7 +247,7 @@ def test_dns_nsupdate(server, certificates, server_fqdn, dns_name, dns_value, dn
     assert create_cmd.succeeded
     assert create_cmd.stdout == '200'
 
-    verify_cmd = server.run(f"dig +short {query} {dns_type} @named.example.com")
+    verify_cmd = server.run(f"dig +short {query} {dns_type} @quadlet.example.com")
     assert verify_cmd.succeeded
     assert verify_cmd.stdout.strip() == expected
 
@@ -255,6 +255,6 @@ def test_dns_nsupdate(server, certificates, server_fqdn, dns_name, dns_value, dn
     assert delete_cmd.succeeded
     assert delete_cmd.stdout == '200'
 
-    verify_cmd = server.run(f"dig +short {query} {dns_type} @named.example.com")
+    verify_cmd = server.run(f"dig +short {query} {dns_type} @quadlet.example.com")
     assert verify_cmd.succeeded
     assert verify_cmd.stdout.strip() == ""
