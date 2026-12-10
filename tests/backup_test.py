@@ -1,13 +1,16 @@
+import json
 import os
 import re
 import shutil
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 import yaml
-
-BACKUP_DIR = "/tmp/foremanctl-backup-test"
+from requests import RequestException
 
 
 @pytest.fixture(scope="module")
@@ -58,12 +61,11 @@ def state_with_stale_snapshot(tmp_path_factory):
 
     try:
         snapshot.unlink(missing_ok=True)
-        result = subprocess.run(
+        subprocess.run(
             ['tar', '-czf', '/dev/null', f'--listed-incremental={snapshot}',
              '-C', str(state_dir.parent), state_dir.name],
-            capture_output=True, text=True,
+            check=True,
         )
-        assert result.returncode == 0, f'Failed to create stale snapshot:\n{result.stdout}\n{result.stderr}'
         yield state_dir
     finally:
         if had_snapshot:
@@ -72,69 +74,56 @@ def state_with_stale_snapshot(tmp_path_factory):
             snapshot.unlink(missing_ok=True)
 
 
-@pytest.fixture(scope="module")
-def backup_result(server, server_hostname, state_with_stale_snapshot):
-    server.run(f"rm -rf {BACKUP_DIR}")
+@pytest.fixture(scope='module')
+def backup_root(server):
+    directory = server.check_output('mktemp -d /tmp/foremanctl-backup-test-XXXXXXXX')
+    try:
+        yield Path(directory)
+    finally:
+        server.check_output('rm -rf -- %s', directory)
 
-    result = server.run(f"mkdir -p {BACKUP_DIR}")
-    assert result.rc == 0, f"Failed to create backup directory on VM: {result.stderr}"
 
-    result = subprocess.run(
-        ['./foremanctl', 'backup', BACKUP_DIR, '--target-host', server_hostname],
-        capture_output=True, text=True,
+def run_backup(server_hostname, directory, *options, env=None):
+    return subprocess.run(
+        ['./foremanctl', 'backup', str(directory), '--target-host', server_hostname, *options],
+        capture_output=True, text=True, timeout=600, env=env,
     )
-    returncode = result.returncode
-
-    find_result = server.run(f"ls -1 {BACKUP_DIR}")
-    assert find_result.rc == 0, f"Backup directory should exist on VM. ls output: {find_result.stderr}"
-
-    backup_dirs = [d for d in find_result.stdout.split('\n') if d.startswith('foreman-backup-')]
-    assert len(backup_dirs) > 0, \
-        f"Should have created a timestamped backup directory. Command rc={returncode}, stdout={result.stdout}, stderr={result.stderr}, ls output={find_result.stdout}"
-
-    backup_dir_name = backup_dirs[0]
-    full_backup_path = f"{BACKUP_DIR}/{backup_dir_name}"
-
-    return {
-        'returncode': returncode,
-        'stdout': result.stdout,
-        'stderr': result.stderr,
-        'backup_dir': full_backup_path,
-        'backup_dir_name': backup_dir_name,
-    }
 
 
-@pytest.fixture(scope="module")
-def backup_metadata(server, backup_result):
-    """Load and parse the backup metadata.yml file"""
-    backup_dir = backup_result['backup_dir']
-    metadata_file = f"{backup_dir}/metadata.yml"
-    content = server.file(metadata_file).content_string
-    return yaml.safe_load(content)
+def find_backup_directories(server, directory):
+    if not server.file(str(directory)).is_directory:
+        return []
+    backups = server.check_output(
+        'find %s -mindepth 1 -maxdepth 1 -type d -name %s', str(directory), 'foreman-backup-*',
+    ).splitlines()
+    return [Path(path) for path in backups]
+
+
+@pytest.fixture(scope='module', params=['offline', 'online'])
+def backup_result(request, server, server_hostname, backup_root, state_with_stale_snapshot):
+    mode = request.param
+    directory = backup_root / mode
+    options = ('--online',) if mode == 'online' else ()
+    result = run_backup(server_hostname, directory, *options)
+    return {'mode': mode, 'command': result, 'directories': find_backup_directories(server, directory)}
+
+
+@pytest.fixture(scope='module')
+def backup_metadata_file(server, backup_result):
+    return server.file(str(backup_result['directories'][0] / 'metadata.yml'))
 
 
 def test_backup_directory_created(server, backup_result):
-    """Test that backup creates a timestamped directory with correct permissions"""
-    backup_dir_name = backup_result['backup_dir_name']
-    backup_dir = backup_result['backup_dir']
-
-    timestamp_pattern = r'foreman-backup-\d{8}T\d{6}'
-    assert re.match(timestamp_pattern, backup_dir_name), \
-        f"Backup directory should match pattern foreman-backup-YYYYMMDDTHHMMSS, got: {backup_dir_name}"
-
-    # Check directory permissions
-    dir_check = server.file(backup_dir)
+    # Parameterized against both online and offline backups.
+    command = backup_result['command']
+    assert command.returncode == 0, command.stdout + command.stderr
+    directories = backup_result['directories']
+    assert len(directories) == 1, f'Expected one timestamped backup, found {directories}'
+    backup_dir = directories[0]
+    assert re.fullmatch(r'foreman-backup-\d{8}T\d{6}', backup_dir.name), f'Invalid backup name: {backup_dir.name}'
+    dir_check = server.file(str(backup_dir))
     assert dir_check.is_directory
-    assert dir_check.mode == 0o770 or dir_check.mode == 0o40770, \
-        f"Backup directory should have mode 0770, got {oct(dir_check.mode)}"
-
-
-def test_backup_command_succeeded(backup_result):
-    """Test that backup command completed successfully"""
-    returncode = backup_result['returncode']
-    stdout = backup_result['stdout']
-    stderr = backup_result['stderr']
-    assert returncode == 0, f"Backup command should succeed, got rc={returncode}\nstdout: {stdout}\nstderr: {stderr}"
+    assert dir_check.mode in (0o770, 0o40770), f'Backup directory should have mode 0770, got {oct(dir_check.mode)}'
 
 
 def test_incremental_backup_requires_base_backup_argument(tmp_path):
@@ -168,201 +157,239 @@ def test_incremental_backup_rejects_nonexistent_base_backup(server, server_hostn
     assert not server.file(str(backup_dir)).exists, 'Failed incremental backup should not create its output directory'
 
 
-def test_database_dumps_created(server, backup_result, expected_databases, backup_metadata):
-    """Test that all database dump files are created and valid"""
-    backup_dir = backup_result['backup_dir']
-    database_mapping = backup_metadata.get('database_mapping', {})
-
-    for database_name in expected_databases:
-        actual_db_name = database_mapping.get(database_name, database_name)
-        dump_file = f"{actual_db_name}.dump"
-        dump_path = f"{backup_dir}/{dump_file}"
-        file_check = server.file(dump_path)
-        assert file_check.exists, f"Database dump {dump_file} should exist at {dump_path}"
-        assert file_check.is_file, f"{dump_file} should be a file"
-        assert file_check.size > 0, f"{dump_file} should not be empty"
-        assert file_check.mode & 0o400, f"{dump_file} should be readable by owner"
-
-        # Verify pg_dump custom format
-        result = server.run(f"head -c 5 {dump_path}")
-        assert result.rc == 0
-        assert result.stdout.startswith('PGDMP'), \
-            f"{dump_file} should be a valid pg_dump custom format file (should start with PGDMP)"
-
-
-@pytest.mark.feature("iop")
-def test_iop_database_dumps_created(server, backup_result, backup_metadata):
-    """Test that all IOP database dump files are created and valid"""
-    backup_dir = backup_result['backup_dir']
-    database_mapping = backup_metadata.get('database_mapping', {})
-
-    expected_iop_databases = [
-        'iop_advisor',
-        'iop_compliance',
-        'iop_inventory',
-        'iop_remediation',
-        'iop_vmaas',
-        'iop_vulnerability',
-    ]
-
-    for db_name in expected_iop_databases:
-        actual_db_name = database_mapping.get(db_name, db_name)
-        dump_file = f"{actual_db_name}.dump"
-        dump_path = f"{backup_dir}/{dump_file}"
-        file_check = server.file(dump_path)
-        assert file_check.exists, f"IOP database dump {dump_file} should exist at {dump_path}"
-        assert file_check.is_file, f"{dump_file} should be a file"
-        assert file_check.size > 0, f"{dump_file} should not be empty"
-        assert file_check.mode & 0o400, f"{dump_file} should be readable by owner"
-
-        # Verify pg_dump custom format
-        result = server.run(f"head -c 5 {dump_path}")
-        assert result.rc == 0
-        assert result.stdout.startswith('PGDMP'), \
-            f"{dump_file} should be a valid pg_dump custom format file (should start with PGDMP)"
-
-
-def test_foremanctl_state_archived(server, backup_result):
-    """
-    Test that foremanctl state directory is archived.
-
-    The backup role archives the controller's obsah_state_path to capture
-    deployment state including secrets and configuration. This works for:
-    - Local deployment: controller and target are the same machine
-    - Quadlet deployment: controller has the state, archive transferred to target
-    - Proxy deployment: similar to quadlet
-    """
-    backup_dir = backup_result['backup_dir']
-    state_archive = f"{backup_dir}/foremanctl-state.tar.gz"
-
-    file_check = server.file(state_archive)
-    assert file_check.exists, "foremanctl-state.tar.gz should exist"
-    assert file_check.is_file, "foremanctl-state.tar.gz should be a file"
-    assert file_check.size > 0, "foremanctl-state.tar.gz should not be empty"
-    assert file_check.mode & 0o400, "foremanctl-state.tar.gz should be readable by owner"
-
-    result = server.run(f"tar -tzf {state_archive} | head -5")
-    assert result.rc == 0, "foremanctl-state.tar.gz should be a valid tar.gz archive"
+def test_database_dumps_created(server, backup_result, expected_databases, backup_metadata_file):
+    # Parameterized against both online and offline backups.
+    backup_dir = backup_result['directories'][0]
+    metadata = yaml.safe_load(backup_metadata_file.content_string)
+    for database in expected_databases:
+        dump = backup_dir / f"{metadata['database_mapping'][database]}.dump"
+        dump_file = server.file(str(dump))
+        assert dump_file.is_file, f'{dump} should be a regular file'
+        assert dump_file.size > 0, f'{dump} should not be empty'
+        assert dump_file.mode & 0o400, f'{dump} should be readable by owner'
+        header = server.run('head -c 5 %s', str(dump))
+        assert header.rc == 0, header.stderr
+        assert header.stdout == 'PGDMP', f'{dump} should use pg_dump custom format'
 
 
 def test_foremanctl_state_archive_contents(server, backup_result, state_with_stale_snapshot):
-    """Test that foremanctl state archive contains expected deployment files"""
-    backup_dir = backup_result['backup_dir']
-    state_archive = f"{backup_dir}/foremanctl-state.tar.gz"
-
-    # Get archive contents
-    result = server.run(f"tar -tzf {state_archive}")
-    assert result.rc == 0, "Should be able to list archive contents"
-
-    archive_contents = result.stdout
-    file_list = [f for f in archive_contents.split('\n') if f and not f.endswith('/')]
-
-    assert len(file_list) > 0, "Archive should contain at least one file"
-    assert f'{state_with_stale_snapshot.name}/parameters.yaml' in file_list, \
+    # Parameterized against both online and offline backups.
+    archive = backup_result['directories'][0] / 'foremanctl-state.tar.gz'
+    archive_file = server.file(str(archive))
+    assert archive_file.is_file, f'{archive} should be a regular file'
+    assert archive_file.size > 0, f'{archive} should not be empty'
+    assert archive_file.mode & 0o400, f'{archive} should be readable by owner'
+    listing = server.run('tar -tzf %s', str(archive))
+    assert listing.rc == 0, listing.stderr
+    members = listing.stdout.splitlines()
+    assert f'{state_with_stale_snapshot.name}/parameters.yaml' in members, \
         'Full backups must include unchanged deployment parameters despite a stale snapshot'
 
 
-def test_pulp_content_archived(server, backup_result):
-    backup_dir = backup_result['backup_dir']
-    pulp_archive = f"{backup_dir}/pulp-content.tar.gz"
-
-    file_check = server.file(pulp_archive)
-    assert file_check.exists, "pulp-content.tar.gz should exist"
-    assert file_check.is_file, "pulp-content.tar.gz should be a file"
-    assert file_check.size > 0, "pulp-content.tar.gz should not be empty"
-    assert file_check.mode & 0o400, "pulp-content.tar.gz should be readable by owner"
-
-    result = server.run(f"tar -tzf {pulp_archive} | head -10")
-    assert result.rc == 0, "pulp-content.tar.gz should be a valid tar.gz archive"
-
-    archive_contents = server.run(f"tar -tzf {pulp_archive}").stdout
-    assert 'media' in archive_contents, "Archive should contain media directory"
-    assert 'database_fields.symmetric.key' in archive_contents, "Archive should contain database encryption key"
-    assert 'django_secret_key' in archive_contents, "Archive should contain django secret key"
-
-
-def test_pulp_content_excludes_correct_directories(server, backup_result):
-    backup_dir = backup_result['backup_dir']
-    pulp_archive = f"{backup_dir}/pulp-content.tar.gz"
-
-    archive_contents = server.run(f"tar -tzf {pulp_archive}").stdout
-
-    assert 'media/exports' not in archive_contents, "Archive should exclude media/exports"
-    assert 'media/imports' not in archive_contents, "Archive should exclude media/imports"
-    assert 'media/sync_imports' not in archive_contents, "Archive should exclude media/sync_imports"
+@pytest.mark.feature('pulp')
+def test_pulp_content_archive(server, backup_result):
+    # Parameterized against both online and offline backups.
+    archive = backup_result['directories'][0] / 'pulp-content.tar.gz'
+    archive_file = server.file(str(archive))
+    assert archive_file.is_file, f'{archive} should be a regular file'
+    assert archive_file.size > 0, f'{archive} should not be empty'
+    assert archive_file.mode & 0o400, f'{archive} should be readable by owner'
+    listing = server.run('tar -tzf %s', str(archive))
+    assert listing.rc == 0, listing.stderr
+    members = {entry.rstrip('/') for entry in listing.stdout.splitlines()}
+    required = {'media', 'database_fields.symmetric.key', 'django_secret_key'}
+    assert required <= members, f'Missing Pulp archive entries: {required - members}'
+    for excluded in ('media/exports', 'media/imports', 'media/sync_imports'):
+        assert excluded not in members and not any(member.startswith(excluded + '/') for member in members), \
+            f'Archive should exclude {excluded}'
 
 
-def test_metadata_file_exists(server, backup_result):
-    backup_dir = backup_result['backup_dir']
-    metadata_file = f"{backup_dir}/metadata.yml"
+def test_backup_metadata(backup_result, backup_metadata_file, expected_databases, enabled_features):
+    # Parameterized against both online and offline backups.
+    assert backup_metadata_file.is_file, 'metadata.yml should be a regular file'
+    assert backup_metadata_file.size > 0, 'metadata.yml should not be empty'
+    assert backup_metadata_file.mode & 0o400, 'metadata.yml should be readable by owner'
+    backup_metadata = yaml.safe_load(backup_metadata_file.content_string)
+    required = {'hostname', 'os_version', 'type', 'timestamp', 'databases', 'database_mode'}
+    assert required <= backup_metadata.keys(), f'Missing metadata fields: {required - backup_metadata.keys()}'
+    assert backup_metadata['type'] == backup_result['mode']
+    assert backup_metadata['timestamp'] == backup_result['directories'][0].name.removeprefix('foreman-backup-')
+    assert backup_metadata['incremental']['is_incremental'] is False
+    assert backup_metadata['database_mode'] in ('internal', 'external')
+    assert set(backup_metadata['databases']) == set(expected_databases)
 
-    file_check = server.file(metadata_file)
-    assert file_check.exists, "metadata.yml should exist"
-    assert file_check.is_file, "metadata.yml should be a file"
-    assert file_check.size > 0, "metadata.yml should not be empty"
-    assert file_check.mode & 0o400, "metadata.yml should be readable by owner"
-
-
-def test_metadata_structure(backup_metadata, expected_databases):
-    required_fields = ['hostname', 'os_version', 'type', 'timestamp', 'databases', 'database_mode']
-    for field in required_fields:
-        assert field in backup_metadata, f"Metadata should contain '{field}' field"
-
-    assert backup_metadata['type'] == 'offline', "Backup type should be 'offline'"
-    assert backup_metadata['incremental']['is_incremental'] is False, "Backup should not be incremental"
-    assert backup_metadata['database_mode'] in ['internal', 'external'], "Database mode should be 'internal' or 'external'"
-
-    # Verify expected databases are present
-    expected_db_set = set(expected_databases)
-    actual_databases = set(backup_metadata['databases'])
-    assert expected_db_set == actual_databases, \
-        f"Expected databases {expected_db_set} should match actual {actual_databases}"
+    components = {'databases', 'container_images', 'foremanctl_state'}
+    if 'pulp' in enabled_features:
+        components.add('pulp_content')
+    assert components <= set(backup_metadata['backed_up_components'])
 
 
-def test_metadata_backed_up_components(backup_metadata):
-    assert 'backed_up_components' in backup_metadata, "Metadata should list backed up components"
+@pytest.fixture(scope='module')
+def backup_api_urls(server_fqdn, enabled_features):
+    urls = []
+    if 'foreman' in enabled_features:
+        urls.append(f'https://{server_fqdn}/api/v2/ping')
+    if 'pulp' in enabled_features:
+        urls.append(f'https://{server_fqdn}/pulp/api/v3/status/')
+    return urls
 
-    expected_components = {'databases', 'container_images', 'foremanctl_state', 'pulp_content'}
-    components_set = set(backup_metadata['backed_up_components'])
 
-    assert expected_components.issubset(components_set), \
-        f"Backed up components should include {expected_components}, got {components_set}"
+def backup_api_statuses(local_request, backup_api_urls):
+    statuses = {}
+    for url in backup_api_urls:
+        # The test adapter connects by IP. Pulp expects the hostname in the Host header.
+        try:
+            response = local_request.get(
+                url, headers={'Host': urlsplit(url).netloc}, verify=False, timeout=5, allow_redirects=False,
+            )
+        except RequestException as error:
+            statuses[url] = str(error)
+        else:
+            statuses[url] = response.status_code
+    return statuses
 
 
-@pytest.mark.feature("iop")
-def test_metadata_includes_iop_databases(backup_metadata, expected_databases):
-    assert 'databases' in backup_metadata, "Metadata should contain 'databases' field"
+def test_services_available_after_backup(server, backup_result, local_request, backup_api_urls):
+    # Parameterized against both online and offline backups.
+    command = backup_result['command']
+    assert command.returncode == 0, command.stdout + command.stderr
+    assert server.check_output('systemctl is-active foreman.target') == 'active'
+    deadline = time.monotonic() + 60
+    statuses = backup_api_statuses(local_request, backup_api_urls)
+    while any(status != 200 for status in statuses.values()) and time.monotonic() < deadline:
+        time.sleep(1)
+        statuses = backup_api_statuses(local_request, backup_api_urls)
+    for url, status in statuses.items():
+        assert status == 200, f'{url} returned {status}'
 
-    # With IOP enabled, expected_databases fixture should include IOP databases
-    expected_db_set = set(expected_databases)
-    actual_databases = set(backup_metadata['databases'])
 
-    # Verify IOP databases are present
-    # Note: These are the 'name' values from database.yml, not the actual PostgreSQL database names
-    expected_iop_databases = {
-        'iop_advisor',
-        'iop_compliance',
-        'iop_inventory',
-        'iop_remediation',
-        'iop_vmaas',
-        'iop_vulnerability',
+def active_unit_timestamps(server, *patterns):
+    if not patterns:
+        return {}
+    units = server.check_output(
+        'systemctl list-units --state=active --output=json ' + ' '.join(['%s'] * len(patterns)), *patterns,
+    )
+    return {
+        unit['unit']: int(server.check_output('systemctl show --value -p ActiveEnterTimestampMonotonic %s', unit['unit']))
+        for unit in json.loads(units)
     }
-    assert expected_iop_databases.issubset(actual_databases), \
-        f"With IOP enabled, databases should include {expected_iop_databases}, got {actual_databases}"
-
-    assert expected_db_set == actual_databases, \
-        f"Expected databases {expected_db_set} should match actual {actual_databases}"
 
 
-def test_metadata_timestamp_valid(backup_result, backup_metadata):
-    backup_dir_name = backup_result['backup_dir_name']
-    dir_timestamp = backup_dir_name.replace('foreman-backup-', '')
+@pytest.mark.feature('pulp')
+def test_online_backup_with_split_pulp_content(server, server_hostname, backup_root, expected_databases):
+    directory = backup_root / 'split'
+    result = run_backup(server_hostname, directory, '--online', '--tar-volume-size', '5M')
+    assert result.returncode == 0, result.stdout + result.stderr
+    directories = find_backup_directories(server, directory)
+    assert len(directories) == 1, f'Expected one timestamped backup, found {directories}'
+    backup_dir = directories[0]
+    metadata_file = server.file(str(backup_dir / 'metadata.yml'))
+    assert metadata_file.is_file, 'metadata.yml should be a regular file'
+    assert metadata_file.size > 0, 'metadata.yml should not be empty'
+    assert metadata_file.mode & 0o400, 'metadata.yml should be readable by owner'
+    metadata = yaml.safe_load(metadata_file.content_string)
+    assert metadata['type'] == 'online'
+    assert 'pulp_content' in metadata['backed_up_components']
 
-    assert backup_metadata['timestamp'] == dir_timestamp, \
-        "Metadata timestamp should match backup directory timestamp"
+    for database in expected_databases:
+        dump = backup_dir / f"{metadata['database_mapping'][database]}.dump"
+        dump_file = server.file(str(dump))
+        assert dump_file.is_file, f'{dump} should be a regular file'
+        assert dump_file.size > 0, f'{dump} should not be empty'
+        assert dump_file.mode & 0o400, f'{dump} should be readable by owner'
+        header = server.run('head -c 5 %s', str(dump))
+        assert header.rc == 0, header.stderr
+        assert header.stdout == 'PGDMP', f'{dump} should use pg_dump custom format'
+
+    parts = server.check_output('find %s -maxdepth 1 -type f -name %s', str(backup_dir), 'pulp-content.tar.gz.part*')
+    part_names = sorted(Path(part).name for part in parts.splitlines())
+    assert part_names
+    assert part_names == [f'pulp-content.tar.gz.part{index:06d}' for index in range(len(part_names))]
+    assert metadata['pulp_volume_count'] == len(part_names)
+    assert not server.file(str(backup_dir / 'pulp-content.tar.gz')).exists
 
 
-def test_health_check_passes_after_backup(server, backup_result):
-    """Verify system is healthy after backup using foremanctl health check"""
-    result = subprocess.run(['./foremanctl', 'health'], capture_output=True, text=True)
-    assert result.returncode == 0, f"Health check should pass after backup. Output:\n{result.stdout}\n{result.stderr}"
+def test_online_backup_without_pulp_content(server, server_hostname, backup_root, expected_databases):
+    directory = backup_root / 'skip'
+    result = run_backup(server_hostname, directory, '--online', '--skip-pulp-content')
+    assert result.returncode == 0, result.stdout + result.stderr
+    directories = find_backup_directories(server, directory)
+    assert len(directories) == 1, f'Expected one timestamped backup, found {directories}'
+    backup_dir = directories[0]
+    metadata_file = server.file(str(backup_dir / 'metadata.yml'))
+    assert metadata_file.is_file, 'metadata.yml should be a regular file'
+    assert metadata_file.size > 0, 'metadata.yml should not be empty'
+    assert metadata_file.mode & 0o400, 'metadata.yml should be readable by owner'
+    metadata = yaml.safe_load(metadata_file.content_string)
+    assert metadata['type'] == 'online'
+    assert 'pulp_content' not in metadata['backed_up_components']
+    assert metadata['pulp_volume_count'] == 0
+    assert not server.check_output('find %s -maxdepth 1 -name %s', str(backup_dir), 'pulp-content.tar.gz*')
+    assert not server.file(str(backup_dir / 'pulp.snar')).exists
+
+    for database in expected_databases:
+        dump = backup_dir / f"{metadata['database_mapping'][database]}.dump"
+        dump_file = server.file(str(dump))
+        assert dump_file.is_file, f'{dump} should be a regular file'
+        assert dump_file.size > 0, f'{dump} should not be empty'
+        assert dump_file.mode & 0o400, f'{dump} should be readable by owner'
+        header = server.run('head -c 5 %s', str(dump))
+        assert header.rc == 0, header.stderr
+        assert header.stdout == 'PGDMP', f'{dump} should use pg_dump custom format'
+
+
+@pytest.mark.feature('pulp')
+def test_online_backup_restarts_workers_after_pulp_failure(
+    server, server_hostname, backup_root, local_request, backup_api_urls,
+):
+    workers_before = active_unit_timestamps(server, 'pulp-worker@*.service', 'dynflow-sidekiq@worker*.service')
+    services_before = active_unit_timestamps(
+        server, 'foreman.target', 'httpd.service', 'foreman.service', 'dynflow-sidekiq@orchestrator.service',
+        'pulp-api.service', 'pulp-content.service', 'candlepin.service', 'postgresql.service', 'valkey.service',
+    )
+    assert workers_before, 'Expected active workers before backup'
+    if 'foreman.service' in services_before:
+        assert {'dynflow-sidekiq@worker.service', 'dynflow-sidekiq@worker-hosts-queue.service'} <= workers_before.keys()
+        assert 'dynflow-sidekiq@orchestrator.service' in services_before
+    if 'pulp-api.service' in services_before:
+        assert any(unit.startswith('pulp-worker@') for unit in workers_before)
+
+    directory = backup_root / 'failure'
+    # Take an API sample before the backup starts and keep every sample so a brief outage fails the test.
+    api_samples = [backup_api_statuses(local_request, backup_api_urls)]
+
+    # Run the blocking backup command in a background thread so the test can probe the APIs while it runs.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        backup = pool.submit(
+            run_backup, server_hostname, directory, '--online',
+            '--extra-vars', f'backup_pulp_storage_path={directory}/missing',
+            env=os.environ | {'OBSAH_ALLOW_EXTRA_VARS': 'true'},
+        )
+        while not backup.done():
+            api_samples.append(backup_api_statuses(local_request, backup_api_urls))
+            time.sleep(0.5)
+        # Get the CLI's exit code and output, or propagate an exception from the background thread.
+        result = backup.result()
+
+    assert result.returncode != 0
+    assert 'Checksum Pulp modification times before archiving' in result.stdout
+    assert 'Backup failed' in result.stdout
+    assert not server.check_output('find %s -name metadata.yml', str(directory))
+
+    workers_after = active_unit_timestamps(server, *workers_before)
+    assert workers_after.keys() == workers_before.keys()
+
+    # A recorded stop between the two activation timestamps confirms the worker restarted.
+    for unit, active_before in workers_before.items():
+        stopped_at = int(server.check_output('systemctl show --value -p InactiveEnterTimestampMonotonic %s', unit))
+        active_after = workers_after[unit]
+        assert active_before < stopped_at < active_after, (
+            f'{unit} did not stop and restart during backup. '
+            f'Active before={active_before}, inactive={stopped_at}, active after={active_after}'
+        )
+
+    assert active_unit_timestamps(server, *services_before) == services_before
+    api_samples.append(backup_api_statuses(local_request, backup_api_urls))
+    for statuses in api_samples:
+        for url, status in statuses.items():
+            assert status == 200, f'{url} returned {status}'

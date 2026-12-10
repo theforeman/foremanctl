@@ -6,3 +6,10 @@ backup_postgresql_ready_retries: 10
 backup_postgresql_ready_delay: 2
 backup_postgresql_stop_retries: 30
 backup_postgresql_stop_delay: 1
+backup_online: false
+backup_worker_units:
+  - dynflow-sidekiq@worker.service
+  - dynflow-sidekiq@worker-hosts-queue.service
+  - pulp-worker@*.service
+backup_pulp_consistency_max_attempts: 3
+backup_pulp_consistency_retry_delay: 5

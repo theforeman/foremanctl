@@ -56,22 +56,37 @@
   when: backup_write_test is succeeded
   changed_when: false
 
+- name: Run preflight checks
+  ansible.builtin.include_tasks:
+    file: preflight.yaml
+
+- name: Create timestamped backup directory
+  ansible.builtin.file:
+    path: "{{ backup_dir_full }}"
+    state: directory
+    mode: '0770'
+
+- name: List active worker instances
+  ansible.builtin.command:
+    argv: "{{ ['systemctl', 'list-units', '--type=service', '--state=active,activating,reloading', '--output=json'] + backup_worker_units }}"
+  register: backup_active_workers
+  changed_when: false
+  when:
+    - backup_online
+    - backup_worker_units | length > 0
+
 - name: Perform backup operations
+  vars:
+    backup_services: >-
+      {{ (backup_active_workers.stdout | default('[]') | from_json | map(attribute='unit') | list)
+         if backup_online else ['foreman.target'] }}
   block:
-    - name: Run preflight checks
-      ansible.builtin.include_tasks:
-        file: preflight.yaml
-
-    - name: Create timestamped backup directory
-      ansible.builtin.file:
-        path: "{{ backup_dir_full }}"
-        state: directory
-        mode: '0770'
-
-    - name: Stop Foreman services
+    - name: Stop services for backup
       ansible.builtin.systemd:
-        name: foreman.target
+        name: "{{ item }}"
         state: stopped
+      loop: "{{ backup_services }}"
+      register: backup_service_stop
 
     - name: Wait for PostgreSQL to fully stop
       ansible.builtin.systemd:
@@ -80,14 +95,18 @@
       until: backup_postgres_status.status.ActiveState in ['inactive', 'failed']
       retries: "{{ backup_postgresql_stop_retries }}"
       delay: "{{ backup_postgresql_stop_delay }}"
-      when: backup_database_mode == 'internal'
+      when:
+        - backup_database_mode == 'internal'
+        - not backup_online
       changed_when: false
 
     - name: Start PostgreSQL for dumps
       ansible.builtin.systemd:
         name: postgresql.service
         state: started
-      when: backup_database_mode == 'internal'
+      when:
+        - backup_database_mode == 'internal'
+        - not backup_online
 
     - name: Wait for PostgreSQL readiness
       ansible.builtin.command:
@@ -143,28 +162,26 @@
       ansible.builtin.include_tasks:
         file: metadata.yaml
 
-    - name: Start Foreman services
-      ansible.builtin.systemd:
-        name: foreman.target
-        state: started
-
-    - name: Display backup completion
-      ansible.builtin.debug:
-        msg: |
-          Backup completed successfully.
-          Location: {{ backup_dir_full }}
-          Databases: {{ backup_databases_to_backup | join(', ') }}
-
   rescue:
-    - name: Restore Foreman services on failure
-      ansible.builtin.systemd:
-        name: foreman.target
-        state: started
-      failed_when: false
-
     - name: Report failure
       ansible.builtin.fail:
         msg: |
           Backup failed: {{ ansible_failed_result.msg | default('Unknown error') }}
-          Services have been restarted.
           Partial backup may exist at: {{ backup_dir_full }}
+
+  always:
+    - name: Restart services after backup
+      ansible.builtin.systemd:
+        name: "{{ item.item }}"
+        state: started
+      loop: "{{ backup_service_stop.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: not backup_online or item is changed or item is failed
+
+- name: Display backup completion
+  ansible.builtin.debug:
+    msg: |
+      Backup completed successfully.
+      Location: {{ backup_dir_full }}
+      Databases: {{ backup_databases_to_backup | join(', ') }}
