@@ -121,11 +121,45 @@ jobs:
           python-version: '3.12'
       - name: Show Python OpenSSL version
         run: python -c "import ssl; print(ssl.OPENSSL_VERSION)"
-      - name: Setup libvirt for Vagrant
-        uses: voxpupuli/setup-vagrant@v0
-        with:
-          configure_dns: true
-          fips_workaround: ${{ matrix.security == 'fips' }}
+      # Temporary workaround: setup-vagrant@v0 uses a PPA without Ubuntu 26.04 packages.
+      # Restore the reusable action once it supports Ubuntu 26.04:
+      # https://github.com/voxpupuli/setup-vagrant
+      - name: Install libvirt DNS hook (workaround)
+        run: |
+          curl -fsSL \
+            https://raw.githubusercontent.com/voxpupuli/setup-vagrant/c03d701c92d3321a87bdb6586fc567fa8b0b8339/network-hook \
+            -o "${RUNNER_TEMP}/libvirt-network-hook"
+          sudo install -D -m 0755 \
+            "${RUNNER_TEMP}/libvirt-network-hook" \
+            /etc/libvirt/hooks/network
+      - name: Setup libvirt for Vagrant (workaround)
+        run: |
+          curl -fsSL https://apt.releases.hashicorp.com/gpg \
+            | gpg --dearmor > "${RUNNER_TEMP}/hashicorp.gpg"
+          sudo install -m 0644 \
+            "${RUNNER_TEMP}/hashicorp.gpg" \
+            /usr/share/keyrings/hashicorp.gpg
+          . /etc/os-release
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com ${VERSION_CODENAME} main" \
+            | sudo tee /etc/apt/sources.list.d/hashicorp.list
+          echo "man-db man-db/auto-update boolean false" \
+            | sudo debconf-set-selections
+          sudo dpkg-reconfigure man-db
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            vagrant=2.4.9-1 \
+            libvirt-daemon-system libvirt-daemon libvirt-dev \
+            qemu-system-x86 qemu-utils dnsmasq \
+            build-essential pkg-config libxml2-dev libxslt1-dev zlib1g-dev
+          vagrant plugin install vagrant-libvirt
+          sudo chmod 666 /var/run/libvirt/libvirt-sock
+      - name: Disable Vagrant ed25519 keys for FIPS (workaround)
+        if: matrix.security == 'fips'
+        run: |
+          keypair=$(find /opt/vagrant/embedded \
+            -path '*/vagrant/util/keypair.rb' -print -quit)
+          test -n "${keypair}"
+          sudo sed -i '/Ed25519::KEY_TYPE => :ed25519,/d' "${keypair}"
       - name: Install Ansible
         run: pip install --upgrade ansible-core
       - name: Setup environment
