@@ -23,6 +23,11 @@
     - postgresql_bpchar_reindex_server.query_result[0].version | int >= 160016
     - postgresql_bpchar_reindex_server.query_result[0].version | int < 170000
   block:
+    - name: Locate the initialized PostgreSQL cluster
+      ansible.builtin.stat:
+        path: "{{ postgresql_data_dir | default('/var/lib/pgsql/data') }}/userdata/PG_VERSION"
+      register: postgresql_bpchar_reindex_userdata
+
     - name: Check for completed bpchar index maintenance
       ansible.builtin.stat:
         path: "{{ postgresql_bpchar_reindex_marker }}"

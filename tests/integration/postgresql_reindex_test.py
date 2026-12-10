@@ -69,7 +69,7 @@ class PostgreSQL:
 
     @property
     def marker(self):
-        return self.host.file(str(self.path / 'completed'))
+        return self.host.file(str(self.data / '.foreman-bpchar-reindex'))
 
     def start(self, image):
         self.run('podman', 'create', '--name', self.name,
@@ -99,7 +99,7 @@ class PostgreSQL:
             'ansible_python_interpreter': '/usr/bin/python3',
             'database_management_host': '127.0.0.1', 'database_port': self.port, 'database_mode': 'internal',
             'postgresql_admin_password': self.password, 'postgresql_container_name': self.name,
-            'postgresql_bpchar_reindex_marker': str(self.path / 'completed'),
+            'postgresql_data_dir': str(self.data),
             'postgresql_databases': [{'name': name} for name in self.databases],
             'test_plan_file': str(self.logs / 'plan.json'),
         }
@@ -176,6 +176,41 @@ def test_standalone_maintenance_does_not_manage_application_services(pg):
     assert result.returncode == 0, result.stdout + result.stderr
     assert pg.marker.exists
     assert target_timestamp(pg) == before
+
+
+@pytest.mark.parametrize('suffix', ['', '\n'])
+def test_installer_completion_survives_container_data_layout_change(pg, suffix):
+    pg.sql('postgres', 'CREATE TABLE review_data(value bpchar); CREATE INDEX review_value ON review_data(value);')
+    identifier = pg.sql('postgres', 'SELECT system_identifier FROM pg_control_system()').stdout.strip()
+    pg.write(pg.data / '.foreman-bpchar-reindex', identifier + suffix)
+    before = filenodes(pg)
+    timestamp = target_timestamp(pg)
+    result = pg.play()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert filenodes(pg) == before and target_timestamp(pg) == timestamp
+
+    # Simulate SCLorg moving an installer cluster and its hidden marker into
+    # userdata. The official test image mounts the resulting cluster directly.
+    pg.run('systemctl', 'stop', pg.name)
+    pg.run('podman', 'rm', pg.name)
+    container_data = pg.path / 'container-data'
+    pg.run('mkdir', str(container_data))
+    pg.run('mv', str(pg.data), str(container_data / 'userdata'))
+    pg.data = container_data / 'userdata'
+    pg.start(pg.images['new'])
+
+    result = pg.play(postgresql_data_dir=str(container_data))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert pg.marker.content_string.strip() == identifier
+    assert filenodes(pg) == before and target_timestamp(pg) == timestamp
+
+
+def test_explicit_marker_path_is_preserved(pg):
+    marker = pg.path / 'custom-completion'
+    result = pg.play(postgresql_bpchar_reindex_marker=str(marker))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert pg.host.file(str(marker)).exists
+    assert not pg.marker.exists
 
 
 @pytest.mark.parametrize('pg', ['old'], indirect=True)
@@ -284,6 +319,8 @@ def test_cluster_replacement_invalidates_completion_marker(pg):
     pg.run('mkdir', '-m', '0700', str(pg.data))
     pg.run('chown', '999:999', str(pg.data))
     pg.start(pg.images['new'])
+    # A copied completion file must not make the replacement cluster look repaired.
+    pg.write(pg.data / '.foreman-bpchar-reindex', old_identifier)
     identifier = pg.sql('postgres', 'SELECT system_identifier FROM pg_control_system()').stdout.strip()
     assert identifier != old_identifier.strip()
     pg.sql('postgres', 'CREATE TABLE review_new(value bpchar); CREATE INDEX review_new_index ON review_new(value);')

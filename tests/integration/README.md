@@ -32,6 +32,8 @@ indexes across 16.15 to 16.16, INCLUDE/integer/hash/invalid-index exclusions,
 partial cross-database failure, startup failure, retry, successful application
 recovery, completed reruns, cluster replacement with an existing marker, and real
 external connectivity checks with index checks deferred.
+The shared installer marker is tested with and without a trailing newline, before
+and after moving the cluster into `userdata`, along with an explicit marker override.
 
 JUnit output and controller-side Ansible logs are uploaded as
 `postgresql-reindex-*` artifacts. CI rejects empty or skipped integration runs.

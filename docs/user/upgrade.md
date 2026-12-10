@@ -25,6 +25,11 @@ correct the reported error and rerun the deployment command before starting
 Foreman services. Completion is recorded only after every database succeeds.
 Images older than 16.16 do not record completion or perform this maintenance.
 
+Completion is stored in `.foreman-bpchar-reindex` inside the PostgreSQL cluster
+data directory, using the same format as foreman-installer. An in-place migration
+that preserves the cluster and its identifier also preserves completed maintenance,
+including when the container moves the cluster into its `userdata` directory.
+
 The selection includes constrained `CHAR(n)` indexes: although their values are
 safe from the PostgreSQL wrong-results bug, old deduplication metadata can still
 make `amcheck` reject them. Matching indexes are conservatively rebuilt once even
