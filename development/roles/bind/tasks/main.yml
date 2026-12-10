@@ -51,17 +51,6 @@
            allow-update { key "rndc-key"; };
       };
 
-- name: Configure BIND to listen on any IP
-  ansible.builtin.lineinfile:
-    path: /etc/named.conf
-    regexp: '^(\s+{{ item }})'
-    line: '\g<1> { any; };'
-    backrefs: true
-  loop:
-    - listen-on port 53
-    - listen-on-v6 port 53
-    - allow-query
-
 - name: Start BIND
   ansible.builtin.service:
     name: named
