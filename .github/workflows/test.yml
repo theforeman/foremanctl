@@ -107,10 +107,10 @@ jobs:
           # ML-DSA requires the PQC stack available on Stream 10.
           - box: centos/stream10
             certificate_algorithm: ML-DSA-87
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       FOREMANCTL_BASE_BOX: ${{ matrix.box }}
-    name: "Tests (certificates: ${{ matrix.certificate_source }}, database: ${{ matrix.database }}, security: ${{ matrix.security }}, box: ${{ matrix.box }}, iop: ${{ matrix.iop }}, air-gapped: ${{ matrix.air_gapped == true }})"
+    name: "Tests (certificates: ${{ matrix.certificate_source }}, database: ${{ matrix.database }}, security: ${{ matrix.security }}, box: ${{ matrix.box }}, iop: ${{ matrix.iop }}, air-gapped: ${{ matrix.air_gapped == true }}, certificate-algorithm: ${{ matrix.certificate_algorithm || 'RSA' }})"
     steps:
       - name: generate artifact suffix
         run: echo "ARTIFACT_SUFFIX=$(echo '${{ matrix.certificate_source }}-${{ matrix.security }}-${{ matrix.database }}-${{ matrix.box }}-iop${{ matrix.iop }}-airgapped${{ matrix.air_gapped == true }}' | tr -cd '[:alnum:]-')" >> "${GITHUB_ENV}"
@@ -119,6 +119,8 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - name: Show Python OpenSSL version
+        run: python -c "import ssl; print(ssl.OPENSSL_VERSION)"
       - name: Setup libvirt for Vagrant
         uses: voxpupuli/setup-vagrant@v0
         with:
