@@ -39,6 +39,7 @@
       Description=Manages vex-latest.tar.zst for IoP Vulnerability
       After=network-online.target iop-core-gateway.service
       Wants=network-online.target iop-core-gateway.service
+      PartOf=foreman.target
 
       [Service]
       Type=oneshot

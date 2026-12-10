@@ -1,0 +1,12 @@
+---
+# Services that are triggered by a timer or path unit rather than started with
+# foreman.target. They are PartOf=foreman.target so that stopping the target
+# (backup, restore, upgrade) also tears down a run already in flight, which puts
+# them in foreman.target's dependency list via ConsistsOf. They are inactive
+# between runs by design, so they must not be reported as failed services.
+check_services_scheduled_job_units:
+  - 'foreman-recurring@'
+  - 'iop-vex-download'
+  - 'iop-vuln-metadata-download'
+  - 'iop-core-host-inventory-cleanup'
+  - 'iop-service-vuln-vmaas-sync'
