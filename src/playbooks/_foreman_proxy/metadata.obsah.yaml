@@ -34,6 +34,9 @@ variables:
     help: TFTP server hostname or IP address reachable by booting clients.
 
   # DHCP settings
+  foreman_proxy_dhcp_server:
+    parameter: --dhcp-server
+    help: "Address or hostname of the DHCP server to manage."
   foreman_proxy_dhcp_kea_url:
     parameter: --foreman-proxy-dhcp-kea-url
     help: Kea DHCP HTTP API URL (e.g., http://kea.example.com)
@@ -54,3 +57,47 @@ variables:
     parameter: --foreman-proxy-dhcp-subnets
     help: Restrict DHCP management to specific subnets (CIDR format)
     action: append
+  foreman_proxy_dhcp_infoblox_username:
+    parameter: --dhcp-infoblox-username
+    help: Infoblox username for DHCP management.
+  foreman_proxy_dhcp_infoblox_password:
+    parameter: --dhcp-infoblox-password
+    help: Infoblox password for DHCP management.
+  foreman_proxy_dhcp_infoblox_dns_view:
+    parameter: --dhcp-infoblox-dns-view
+    help: "Infoblox DNS view to use for DHCP-managed records (default: default)."
+  foreman_proxy_dhcp_infoblox_network_view:
+    parameter: --dhcp-infoblox-network-view
+    help: "Infoblox network view to use for DHCP (default: default)."
+  foreman_proxy_dhcp_infoblox_record_type:
+    parameter: --dhcp-infoblox-record-type
+    help: "Infoblox record type to create for DHCP leases (default: fixedaddress)."
+    choices:
+      - fixedaddress
+      - host
+  foreman_proxy_dhcp_infoblox_used_ips_search_type:
+    parameter: --dhcp-infoblox-used-ips-search-type
+    help: "Search type Infoblox uses to determine used IPs (default: record_type)."
+    choices:
+      - record_type
+      - used
+  foreman_proxy_dns_infoblox_username:
+    parameter: --dns-infoblox-username
+    help: Infoblox username for DNS management.
+  foreman_proxy_dns_infoblox_password:
+    parameter: --dns-infoblox-password
+    help: Infoblox password for DNS management.
+  foreman_proxy_dns_infoblox_dns_view:
+    parameter: --dns-infoblox-dns-view
+    help: "Infoblox DNS view to use (default: default)."
+  foreman_proxy_dns_infoblox_dns_server:
+    parameter: --dns-infoblox-dns-server
+    help: Infoblox grid DNS server hostname or IP.
+
+constraints:
+  required_together:
+    - [foreman_proxy_dhcp_infoblox_username, foreman_proxy_dhcp_infoblox_password]
+    - [foreman_proxy_dns_infoblox_dns_server, foreman_proxy_dns_infoblox_username, foreman_proxy_dns_infoblox_password]
+  required_in_list:
+    - [features, dhcp-infoblox, [foreman_proxy_dhcp_infoblox_username, foreman_proxy_dhcp_infoblox_password]]
+    - [features, dns-infoblox, [foreman_proxy_dns_infoblox_dns_server, foreman_proxy_dns_infoblox_username, foreman_proxy_dns_infoblox_password]]

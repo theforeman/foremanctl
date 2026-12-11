@@ -1,0 +1,8 @@
+---
+# DNS module configuration
+# This enables the DNS module and selects the provider
+
+:enabled: {{ feature_enabled }}
+{% if foreman_proxy_dns_provider %}
+:use_provider: {{ foreman_proxy_dns_provider }}
+{% endif %}

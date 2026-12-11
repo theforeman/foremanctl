@@ -6,6 +6,19 @@ from urllib.parse import urlencode
 
 import pytest
 
+NON_KEA_PROVIDERS = {'dhcp_infoblox'}
+
+
+@pytest.fixture
+def require_kea_provider(proxy_v2_features):
+    settings = proxy_v2_features.get('dhcp', {}).get('settings', {})
+    use_provider = settings.get('use_provider')
+    if use_provider == 'dhcp_kea':
+        return
+    if use_provider in NON_KEA_PROVIDERS:
+        pytest.skip('DHCP is not configured to use the Kea provider')
+    raise AssertionError(f'Unexpected DHCP use_provider: {use_provider!r}')
+
 
 @pytest.mark.feature('dhcp')
 def test_dhcp_feature_present(proxy_v2_features):
@@ -14,14 +27,14 @@ def test_dhcp_feature_present(proxy_v2_features):
 
 
 @pytest.mark.feature('dhcp')
-def test_dhcp_provider(proxy_v2_features):
+def test_dhcp_provider(require_kea_provider, proxy_v2_features):
     """Verify DHCP uses the Kea provider."""
     settings = proxy_v2_features['dhcp'].get('settings', {})
     assert settings.get('use_provider') == 'dhcp_kea'
 
 
 @pytest.mark.feature('dhcp')
-def test_dhcp_kea_capabilities(proxy_v2_features):
+def test_dhcp_kea_capabilities(require_kea_provider, proxy_v2_features):
     """Verify Kea DHCP provider capabilities."""
     capabilities = proxy_v2_features['dhcp'].get('capabilities', [])
 
@@ -30,7 +43,7 @@ def test_dhcp_kea_capabilities(proxy_v2_features):
 
 
 @pytest.mark.feature('dhcp')
-def test_dhcp_kea_list_subnets(curl_request, proxy_base_url):
+def test_dhcp_kea_list_subnets(require_kea_provider, curl_request, proxy_base_url):
     """Verify subnet discovery through the Smart Proxy DHCP API."""
     response = curl_request(
         "dhcp",
@@ -52,7 +65,7 @@ def test_dhcp_kea_list_subnets(curl_request, proxy_base_url):
 
 @pytest.mark.feature('dhcp')
 def test_dhcp_kea_create_and_delete_reservation(
-    curl_request, proxy_base_url
+    require_kea_provider, curl_request, proxy_base_url
 ):
     """Verify reservation CRUD through the Smart Proxy DHCP API."""
     network = "192.168.122.0"
