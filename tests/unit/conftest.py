@@ -115,7 +115,10 @@ def run_certificate_tasks():
         playbook = directory / 'playbook.yml'
         playbook.write_text(PLAYBOOK.format(directory=directory, hostname=HOSTNAME, tasks_from=tasks_from))
 
-        command = [ansible_playbook, '-i', 'localhost,', str(playbook)]
+        command = [
+            ansible_playbook, '-i', 'localhost,', str(playbook),
+            '-e', json.dumps({'ansible_python_interpreter': sys.executable}),
+        ]
         if algorithm is not None:
             command.extend(['-e', json.dumps({'certificates_algorithms': [algorithm]})])
 
