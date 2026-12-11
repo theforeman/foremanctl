@@ -53,7 +53,7 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--initial-location` | Name of an initial location | `--foreman-initial-location` |
 | `--foreman-puma-workers` | Number of workers for Puma | `--foreman-foreman-service-puma-workers` |
 | `--pulp-worker-count` | Number of pulp workers | `--foreman-proxy-content-pulpcore-worker-count` |
-| `--pulp-allowed-content-checksum-add` | Allow a Pulp content checksum. Repeatable; see [Pulp content checksums](#pulp-content-checksums). | `--foreman-proxy-content-pulpcore-allowed-content-checksums` |
+| `--pulp-allowed-content-checksum-add` | Allow a Pulp content checksum. Repeatable; see [Pulp content checksums](pulp.md#content-checksums). | `--foreman-proxy-content-pulpcore-allowed-content-checksums` |
 | `--pulp-allowed-content-checksum-remove` | Disallow a Pulp content checksum. Repeatable; `sha256` cannot be removed. | |
 | `--pulp-allowed-content-checksums-reset` | Restore foremanctl's default allowed Pulp content checksums. | |
 | `--tuning` | Sets the tuning profile | `--tuning` |
@@ -65,32 +65,6 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-trusted-proxy` | Add an IPv4/IPv6 address or CIDR that Foreman trusts for `X-Forwarded-For` (for example a Foreman Proxy or load balancer in front of Foreman). Invalid hostnames and malformed values are rejected at the CLI. May be specified multiple times; values are persisted in `parameters.yaml`. Localhost ranges (`127.0.0.0/8` and `::1`) are always included in Foreman settings and are not controlled by this flag. Example: `--foreman-trusted-proxy 10.10.10.20`. | `--foreman-trusted-proxies` |
 | `--foreman-trusted-proxy-remove` | Remove an IPv4/IPv6 address or CIDR from the persisted trusted proxy list (same format as `--foreman-trusted-proxy`). May be specified multiple times. Does not remove the localhost ranges `127.0.0.0/8` and `::1`. | |
 | `--reset-foreman-trusted-proxy` | Clear the entire persisted trusted proxy list for this deployment (Obsah reset flag; hidden from the main option list—see `foremanctl deploy --help` epilog). Use with repeated `--foreman-trusted-proxy` to replace the list, for example: `foremanctl deploy --reset-foreman-trusted-proxy --foreman-trusted-proxy 10.0.0.1 --foreman-trusted-proxy 10.0.0.2`. | |
-
-#### Pulp content checksums
-
-The checksum options configure Pulp's `ALLOWED_CONTENT_CHECKSUMS` setting and are available on both `foremanctl deploy` and `foremanctl deploy-proxy`.
-
-On the first deployment, the starting list is `sha1`, `sha224`, `sha256`, `sha384`, and `sha512`. Any requested additions or removals are applied to that list. The other supported algorithm, `md5`, is disabled by default and should only be enabled when required for legacy content. Pulp requires `sha256` internally, so it cannot be removed.
-
-The effective list is saved in `pulp-allowed-content-checksums.yaml` in foremanctl's state directory, alongside `parameters.yaml`, after Pulp configuration succeeds. Later deployments without checksum options reuse the saved list. The add, remove, and reset requests themselves are not persisted or replayed.
-
-> [!WARNING]
-> Changing the checksum policy on an installation that already contains content can require artifact rehashing and preparation of on-demand repositories. Review [Pulp's checksum configuration guidance](https://pulpproject.org/pulpcore/docs/admin/reference/settings/#allowed_content_checksums) before changing the policy. Foremanctl does not run `pulpcore-manager handle-artifact-checksums` or synchronize repositories automatically. Pulp can fail to start if existing artifact checksums do not satisfy the new policy.
-
-For example:
-
-```bash
-# Enable MD5 for legacy content on a server.
-foremanctl deploy --pulp-allowed-content-checksum-add md5
-
-# Disable SHA1 on a content proxy.
-foremanctl deploy-proxy --pulp-allowed-content-checksum-remove sha1
-
-# Restore the server's default checksum list, disabling MD5 again.
-foremanctl deploy --pulp-allowed-content-checksums-reset
-```
-
-Add and remove options can each be specified multiple times. Adding an already allowed checksum or removing an already disallowed checksum has no effect. When reset is combined with additions or removals, reset is applied first, then additions, then removals, regardless of flag order. If the same checksum is both added and removed, removal wins. Reset also ignores malformed saved checksum YAML, allowing the defaults to be restored.
 
 #### Certs
 

@@ -10,7 +10,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 ROLE = ROOT / 'src/roles/pulp'
-DEFAULTS = ['sha1', 'sha224', 'sha256', 'sha384', 'sha512']
+DEFAULTS = ['sha1', 'sha224', 'sha384', 'sha512']
 STATE_FILE = 'pulp-allowed-content-checksums.yaml'
 
 
@@ -37,9 +37,10 @@ def test_checksum_cli(command, monkeypatch, tmp_path):
     saved = yaml.safe_load((tmp_path / 'parameters.yaml').read_text())
     assert not expected.keys() & saved.keys()
 
-    with pytest.raises(SystemExit) as error:
-        parser.parse_args([command, '--pulp-allowed-content-checksum-remove', 'sha256'])
-    assert error.value.code == 2
+    for operation in ('add', 'remove'):
+        with pytest.raises(SystemExit) as error:
+            parser.parse_args([command, f'--pulp-allowed-content-checksum-{operation}', 'sha256'])
+        assert error.value.code == 2
 
 
 @pytest.fixture
@@ -57,6 +58,13 @@ def run_checksums(tmp_path):
         'vars_files': [str(ROLE / 'defaults/main.yaml')],
         'tasks': [
             {'ansible.builtin.include_tasks': str(ROLE / 'tasks/checksums.yaml')},
+            {'ansible.builtin.assert': {'that': [
+                "'sha256' not in pulp_allowed_content_checksums",
+                (
+                    'pulp_effective_allowed_content_checksums == '
+                    "((['sha256'] + pulp_allowed_content_checksums) | unique | sort)"
+                ),
+            ]}},
             save,
         ],
     }]
@@ -99,6 +107,17 @@ def test_checksum_state_round_trip(run_checksums):
         pulp_allowed_content_checksums_remove=['sha512'],
     ) == DEFAULTS[:-1]
     assert run_checksums(pulp_allowed_content_checksums_reset=True) == DEFAULTS
+    assert run_checksums(pulp_allowed_content_checksums_remove=DEFAULTS) == []
+    assert run_checksums() == []
+
+
+def test_saved_checksum_policy_excludes_required_algorithms(run_checksums, tmp_path):
+    state_file = tmp_path / 'state' / STATE_FILE
+    state_file.parent.mkdir()
+    state_file.write_text(yaml.safe_dump({
+        'pulp_allowed_content_checksums': ['md5', 'sha256', 'sha512'],
+    }))
+    assert run_checksums() == ['md5', 'sha512']
 
 
 def test_invalid_checksum_policy_preserves_saved_state(run_checksums, tmp_path):
@@ -106,5 +125,5 @@ def test_invalid_checksum_policy_preserves_saved_state(run_checksums, tmp_path):
     state_file = tmp_path / 'state' / STATE_FILE
     original = state_file.read_bytes()
     with pytest.raises(subprocess.CalledProcessError):
-        run_checksums(pulp_allowed_content_checksums_remove=['sha256'])
+        run_checksums(pulp_allowed_content_checksums_add=['sha999'])
     assert state_file.read_bytes() == original
