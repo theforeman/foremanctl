@@ -399,9 +399,7 @@ jobs:
             --add-feature remote-execution \
             --add-feature webhooks \
             --add-feature tftp \
-            --tftp-servername quadlet.example.com \
-            --add-feature dns \
-            --dns-provider nsupdate --dns-server 127.0.0.1 --dns-nsupdate-keyfile $(pwd)/.var/lib/foremanctl/rndc.key
+            --tftp-servername quadlet.example.com
       - name: Run tests
         run: |
           ./forge test --pytest-args="--featureset=migration"

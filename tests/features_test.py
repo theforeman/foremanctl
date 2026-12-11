@@ -34,7 +34,7 @@ EXPECTED_FEATURES = {
     'default-kea': DEFAULT_FEATURES | {'dhcp'},
     'default-kea-iop': DEFAULT_FEATURES | {'dhcp', 'iop', 'rh-cloud'},
     'upgrade': ((DEFAULT_FEATURES | {'iop', 'rh-cloud'}) - {'ansible', 'dns', 'webhooks'}),
-    'migration': DEFAULT_FEATURES,
+    'migration': DEFAULT_FEATURES - {'dns'},
     'proxy': {
         'bmc',
         'container-gateway',
