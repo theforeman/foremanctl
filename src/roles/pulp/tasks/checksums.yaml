@@ -1,0 +1,63 @@
+---
+- name: Check for saved Pulp content checksums
+  ansible.builtin.stat:
+    path: "{{ pulp_allowed_content_checksums_file }}"
+    get_checksum: false
+    get_mime: false
+  register: pulp_allowed_content_checksums_stat
+  delegate_to: localhost
+  become: false
+
+- name: Load saved Pulp content checksums
+  ansible.builtin.include_vars:
+    file: "{{ pulp_allowed_content_checksums_file }}"
+    name: pulp_checksum_state
+  when:
+    - not pulp_allowed_content_checksums_reset
+    - pulp_allowed_content_checksums_stat.stat.exists
+
+- name: Validate saved Pulp content checksum configuration
+  ansible.builtin.assert:
+    that:
+      - pulp_checksum_state.pulp_allowed_content_checksums is defined
+      - pulp_checksum_state.pulp_allowed_content_checksums | type_debug == 'list'
+    fail_msg: >-
+      {{ pulp_allowed_content_checksums_file }} must contain a
+      pulp_allowed_content_checksums list. Use
+      --pulp-allowed-content-checksums-reset to restore defaults.
+  when:
+    - not pulp_allowed_content_checksums_reset
+    - pulp_allowed_content_checksums_stat.stat.exists
+
+- name: Select Pulp content checksum baseline
+  ansible.builtin.set_fact:
+    pulp_allowed_content_checksums: >-
+      {{
+        pulp_default_allowed_content_checksums
+        if pulp_allowed_content_checksums_reset or not pulp_allowed_content_checksums_stat.stat.exists
+        else pulp_checksum_state.pulp_allowed_content_checksums
+      }}
+
+- name: Apply Pulp content checksum changes
+  ansible.builtin.set_fact:
+    pulp_allowed_content_checksums: >-
+      {{
+        (pulp_allowed_content_checksums + pulp_allowed_content_checksums_add)
+        | difference(pulp_allowed_content_checksums_remove)
+      }}
+
+- name: Validate allowed Pulp content checksums
+  ansible.builtin.assert:
+    that:
+      - "'sha256' in pulp_allowed_content_checksums"
+      - >-
+        pulp_allowed_content_checksums
+        | difference(['md5', 'sha1', 'sha224', 'sha256', 'sha384', 'sha512'])
+        | length == 0
+    fail_msg: >-
+      Pulp requires sha256 and only supports md5, sha1, sha224, sha256, sha384, and sha512.
+      Use --pulp-allowed-content-checksums-reset to restore defaults.
+
+- name: Sort Pulp content checksums
+  ansible.builtin.set_fact:
+    pulp_allowed_content_checksums: "{{ pulp_allowed_content_checksums | sort }}"
