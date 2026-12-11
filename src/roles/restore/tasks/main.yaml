@@ -16,7 +16,11 @@
 
     - name: Restore databases
       ansible.builtin.include_tasks:
-        file: restore_databases.yaml
+        file: "{{ restore_database_tasks[restore_database_mode] }}"
+      vars:
+        restore_database_tasks:
+          internal: restore_databases.yaml
+          external: restore_external_databases.yaml
 
     - name: Restore Pulp content
       ansible.builtin.include_tasks:

@@ -4,11 +4,13 @@
     name: postgresql-admin-password
     data: "{{ postgresql_admin_password }}"
     force: true
+  when: restore_database_mode == 'internal'
 
 - name: Start PostgreSQL for restore
   ansible.builtin.systemd:
     name: postgresql.service
     state: started
+  when: restore_database_mode == 'internal'
 
 - name: Wait for PostgreSQL readiness
   ansible.builtin.command:
