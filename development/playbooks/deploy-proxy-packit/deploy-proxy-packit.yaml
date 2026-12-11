@@ -1,0 +1,19 @@
+---
+- name: Prepare Packit images
+  ansible.builtin.import_playbook: ../deploy-packit/playbooks/_workflow.yaml
+  vars:
+    deploy_packit_deployment: proxy
+
+- name: Deploy the prepared Packit images
+  ansible.builtin.import_playbook: ../../../src/playbooks/deploy-proxy/deploy-proxy.yaml
+  when: deploy_packit_deploy | default(false) | bool
+
+- name: Verify the deployed test image
+  hosts: proxy
+  gather_facts: false
+  tasks:
+    - name: Verify container image identities
+      ansible.builtin.include_role:
+        name: deploy_packit
+        tasks_from: verify.yaml
+      when: deploy_packit_deploy | default(false) | bool

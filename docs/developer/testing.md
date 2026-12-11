@@ -53,6 +53,18 @@ Do not combine `--add-feature` flags into the initial deploy step. The base depl
 
 ## Running tests
 
+### Development tool tests
+
+Tests in `development/tests/` validate forge tooling without deployed VMs or SSH configuration. They run once in the **Python Lint** CI job:
+
+```bash
+pytest development/tests/ -v
+```
+
+Deployment integration tests belong under `tests/` and run through `forge test`, which excludes the local tooling tests.
+
+### Deployment tests
+
 A working deployment is required before running tests.
 
 ```bash
@@ -63,7 +75,7 @@ Run a specific file or test:
 
 ```bash
 pytest tests/postgresql_test.py
-pytest tests/foreman_test.py::test_foreman_service
+pytest tests/feature/foreman/base_test.py::test_foreman_service
 ```
 
 You can also run tests with [markers](#markers). To skip all tests marked as slow:

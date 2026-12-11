@@ -1,0 +1,34 @@
+---
+- name: Initialize the proposed image bindings
+  ansible.builtin.set_fact:
+    deploy_packit_proposed_files: {}
+    deploy_packit_existing_directories: {}
+
+- name: Propose test activation for every consumer
+  ansible.builtin.set_fact:
+    deploy_packit_proposed_files: >-
+      {{ deploy_packit_proposed_files | combine({deploy_packit_path: deploy_packit_content}) }}
+  vars:
+    deploy_packit_path: "{{ deploy_packit_quadlet_dir }}/{{ item.1.quadlet }}.d/{{ deploy_packit_override }}"
+    deploy_packit_content: |
+      {{ deploy_packit_marker }}
+      [Container]
+      Image={{ item.0.value.target }}
+      Pull=never
+      [Service]
+      Environment={{ ('REGISTRY_AUTH_FILE=' ~ item.0.value.auth_file) | to_json }}
+  loop: "{{ deploy_packit_plan.components | dict2items | subelements('value.consumers') }}"
+
+- name: Check all proposed file changes before any mutation
+  ansible.builtin.include_tasks: check_file.yaml
+  loop: "{{ deploy_packit_proposed_files.keys() | list }}"
+  loop_control:
+    loop_var: deploy_packit_file
+
+- name: Compile the proposal with the installed Quadlet generator
+  become: true
+  packit_quadlet_info:
+    proposal:
+      components: "{{ deploy_packit_plan.components }}"
+      files: "{{ deploy_packit_proposed_files }}"
+      quadlet_dir: "{{ deploy_packit_quadlet_dir }}"
