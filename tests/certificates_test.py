@@ -19,6 +19,26 @@ def test_certificate_expiry(server, certificates, certificate_type):
     assert not_after - now > datetime.timedelta(days=365*10)
 
 
+@pytest.mark.parametrize('certificate_type', ['ca_certificate', 'server_certificate', 'client_certificate'])
+def test_deployed_certificate_uses_requested_algorithm(
+    server, certificates, default_certificates, obsah_params, certificate_type,
+):
+    expected_certificate_algorithm = (obsah_params.get('certificates_algorithms') or ['RSA'])[0]
+    result = server.run('openssl x509 -in %s -noout -text', certificates[certificate_type])
+    assert result.succeeded, result.stdout + result.stderr
+    expected = {'RSA': 'rsaEncryption', 'ECC': 'id-ecPublicKey', 'ML-DSA-87': 'ML-DSA-87'}
+    algorithm = re.search(r'Public Key Algorithm:\s*(\S+)', result.stdout)
+    assert algorithm is not None, result.stdout
+    assert algorithm.group(1) == expected[expected_certificate_algorithm], result.stdout
+
+    if expected_certificate_algorithm == 'RSA':
+        size = obsah_params.get('certificates_algorithm_rsa_size', 4096)
+        assert f'Public-Key: ({size} bit)' in result.stdout, result.stdout
+    elif expected_certificate_algorithm == 'ECC':
+        curve = obsah_params.get('certificates_algorithm_ecc_curve', 'secp384r1')
+        assert f'ASN1 OID: {curve}' in result.stdout, result.stdout
+
+
 def test_default_server_ca_matches_internal_ca(server, certificates, default_certificates):
     ca_info = certificate_info(server, certificates['ca_certificate'])
     server_ca_info = certificate_info(server, certificates['server_ca_certificate'])

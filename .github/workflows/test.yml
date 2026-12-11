@@ -104,10 +104,13 @@ jobs:
             box: centos/stream9
             iop: disabled
             air_gapped: true
-    runs-on: ubuntu-24.04
+          # ML-DSA requires the PQC stack available on Stream 10.
+          - box: centos/stream10
+            certificate_algorithm: ML-DSA-87
+    runs-on: ubuntu-26.04
     env:
       FOREMANCTL_BASE_BOX: ${{ matrix.box }}
-    name: "Tests (certificates: ${{ matrix.certificate_source }}, database: ${{ matrix.database }}, security: ${{ matrix.security }}, box: ${{ matrix.box }}, iop: ${{ matrix.iop }}, air-gapped: ${{ matrix.air_gapped == true }})"
+    name: "Tests (certificates: ${{ matrix.certificate_source }}, database: ${{ matrix.database }}, security: ${{ matrix.security }}, box: ${{ matrix.box }}, iop: ${{ matrix.iop }}, air-gapped: ${{ matrix.air_gapped == true }}, certificate-algorithm: ${{ matrix.certificate_algorithm || 'RSA' }})"
     steps:
       - name: generate artifact suffix
         run: echo "ARTIFACT_SUFFIX=$(echo '${{ matrix.certificate_source }}-${{ matrix.security }}-${{ matrix.database }}-${{ matrix.box }}-iop${{ matrix.iop }}-airgapped${{ matrix.air_gapped == true }}' | tr -cd '[:alnum:]-')" >> "${GITHUB_ENV}"
@@ -116,11 +119,47 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - name: Setup libvirt for Vagrant
-        uses: voxpupuli/setup-vagrant@v0
-        with:
-          configure_dns: true
-          fips_workaround: ${{ matrix.security == 'fips' }}
+      - name: Show Python OpenSSL version
+        run: python -c "import ssl; print(ssl.OPENSSL_VERSION)"
+      # Temporary workaround: setup-vagrant@v0 uses a PPA without Ubuntu 26.04 packages.
+      # Restore the reusable action once it supports Ubuntu 26.04:
+      # https://github.com/voxpupuli/setup-vagrant
+      - name: Install libvirt DNS hook (workaround)
+        run: |
+          curl -fsSL \
+            https://raw.githubusercontent.com/voxpupuli/setup-vagrant/c03d701c92d3321a87bdb6586fc567fa8b0b8339/network-hook \
+            -o "${RUNNER_TEMP}/libvirt-network-hook"
+          sudo install -D -m 0755 \
+            "${RUNNER_TEMP}/libvirt-network-hook" \
+            /etc/libvirt/hooks/network
+      - name: Setup libvirt for Vagrant (workaround)
+        run: |
+          curl -fsSL https://apt.releases.hashicorp.com/gpg \
+            | gpg --dearmor > "${RUNNER_TEMP}/hashicorp.gpg"
+          sudo install -m 0644 \
+            "${RUNNER_TEMP}/hashicorp.gpg" \
+            /usr/share/keyrings/hashicorp.gpg
+          . /etc/os-release
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com ${VERSION_CODENAME} main" \
+            | sudo tee /etc/apt/sources.list.d/hashicorp.list
+          echo "man-db man-db/auto-update boolean false" \
+            | sudo debconf-set-selections
+          sudo dpkg-reconfigure man-db
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            vagrant=2.4.9-1 \
+            libvirt-daemon-system libvirt-daemon libvirt-dev \
+            qemu-system-x86 qemu-utils dnsmasq \
+            build-essential pkg-config libxml2-dev libxslt1-dev zlib1g-dev
+          vagrant plugin install vagrant-libvirt
+          sudo chmod 666 /var/run/libvirt/libvirt-sock
+      - name: Disable Vagrant ed25519 keys for FIPS (workaround)
+        if: matrix.security == 'fips'
+        run: |
+          keypair=$(find /opt/vagrant/embedded \
+            -path '*/vagrant/util/keypair.rb' -print -quit)
+          test -n "${keypair}"
+          sudo sed -i '/Ed25519::KEY_TYPE => :ed25519,/d' "${keypair}"
       - name: Install Ansible
         run: pip install --upgrade ansible-core
       - name: Setup environment
@@ -153,6 +192,7 @@ jobs:
         run: |
           ./foremanctl deploy \
             --certificate-source=${{ matrix.certificate_source }} \
+            --add-certificate-algorithm=${{ matrix.certificate_algorithm || 'RSA' }} \
             ${{ matrix.air_gapped == true && '--air-gapped' || '' }} \
             ${{ matrix.database == 'external' && '--database-mode=external --database-host=database.example.com --database-ssl-ca $(pwd)/.var/lib/foremanctl/db-ca.crt --database-ssl-mode verify-full' || '' }} \
             ${{ matrix.certificate_source == 'custom_server' && '--certificate-server-certificate /root/custom-certificates/certs/quadlet.example.com.crt --certificate-server-key /root/custom-certificates/private/quadlet.example.com.key --certificate-server-ca-certificate /root/custom-certificates/certs/ca.crt' || '' }} \
@@ -426,26 +466,45 @@ jobs:
       matrix:
         certificate_source:
           - default
+        certificate_algorithm:
+          - RSA
         security:
           - none
         box:
           - centos/stream9
           - centos/stream10
+        # Exercise a Candlepin (Katello) deployment with a non-RSA CA to confirm
+        # entitlement-certificate signing works. ML-DSA certificates require the
+        # post-quantum algorithms shipped in the EL10 default crypto policy, so
+        # that leg runs on stream10 only.
         include:
           - certificate_source: custom_server
+            certificate_algorithm: RSA
             security: none
             box: centos/stream10
           - certificate_source: default
+            certificate_algorithm: RSA
             security: fapolicyd
             box: centos/stream9
           - certificate_source: default
+            certificate_algorithm: RSA
             security: fapolicyd
             box: centos/stream10
           - certificate_source: default
+            certificate_algorithm: RSA
             security: fips
             box: centos/stream9
           - certificate_source: default
+            certificate_algorithm: RSA
             security: fips
+            box: centos/stream10
+          - certificate_source: default
+            certificate_algorithm: ECC
+            security: none
+            box: centos/stream10
+          - certificate_source: default
+            certificate_algorithm: ML-DSA-87
+            security: none
             box: centos/stream10
     env:
       FOREMANCTL_BASE_BOX: ${{ matrix.box }}
@@ -455,7 +514,7 @@ jobs:
     name: "Tests Proxy Deployment"
     steps:
       - name: generate artifact suffix
-        run: echo "ARTIFACT_SUFFIX=$(echo '${{ matrix.certificate_source }}-${{ matrix.security }}-${{ matrix.box }}' | tr -cd '[:alnum:]-')" >> "${GITHUB_ENV}"
+        run: echo "ARTIFACT_SUFFIX=$(echo '${{ matrix.certificate_source }}-${{ matrix.certificate_algorithm }}-${{ matrix.security }}-${{ matrix.box }}' | tr -cd '[:alnum:]-')" >> "${GITHUB_ENV}"
       - uses: actions/checkout@v7
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -492,6 +551,7 @@ jobs:
         run: |
           ./foremanctl deploy \
             --certificate-source=${{ matrix.certificate_source }} \
+            --add-certificate-algorithm=${{ matrix.certificate_algorithm }} \
             ${{ matrix.certificate_source == 'custom_server' && '--certificate-server-certificate /root/custom-certificates/certs/quadlet.example.com.crt --certificate-server-key /root/custom-certificates/private/quadlet.example.com.key --certificate-server-ca-certificate /root/custom-certificates/certs/ca.crt' || '' }} \
             --initial-admin-password=changeme \
             --tuning development \
@@ -506,9 +566,13 @@ jobs:
       - name: Fetch auth bundle from quadlet
         run: |
           ./forge fetch-bundle proxy.example.com
-      - name: Remove old parameters, but keep certificates_source for tests
+      - name: Remove old parameters, but keep certificate settings for tests
         run: |
-          echo "certificates_source: ${{ matrix.certificate_source }}" > .var/lib/foremanctl/parameters.yaml
+          cat > .var/lib/foremanctl/parameters.yaml <<EOF
+          certificates_source: ${{ matrix.certificate_source }}
+          certificates_algorithms:
+            - ${{ matrix.certificate_algorithm }}
+          EOF
       - name: Deploy content proxy
         run: |
           ./foremanctl deploy-proxy \
