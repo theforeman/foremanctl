@@ -1,0 +1,31 @@
+---
+- name: Read restored database connection settings
+  ansible.builtin.slurp:
+    path: "{{ obsah_state_path }}/parameters.yaml"
+  register: restore_external_parameters
+  no_log: true
+
+- name: Apply database connection settings from the backup
+  ansible.builtin.set_fact:
+    "{{ item.key }}": "{{ item.value }}"
+  loop: >-
+    {{ restore_external_parameters.content | b64decode | from_yaml | dict2items
+       | selectattr('key', 'match', '^(.*_)?(database|db)_(mode|host|port|name|user|password|ssl_mode|ssl_ca)$') }}
+  no_log: true
+
+- name: Check that the restored application settings select the external database host
+  ansible.builtin.assert:
+    that: database_mode == 'external'
+    fail_msg: External database restore requires external database connection settings.
+
+- name: Verify all external database logins, dumps and extensions before restoring
+  ansible.builtin.include_tasks: external_database.yaml
+  vars:
+    restore_action: check
+  loop: "{{ restore_backup_metadata.databases }}"
+
+- name: Restore each external database
+  ansible.builtin.include_tasks: external_database.yaml
+  vars:
+    restore_action: restore
+  loop: "{{ restore_backup_metadata.databases }}"
