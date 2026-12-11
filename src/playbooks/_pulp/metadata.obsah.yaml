@@ -2,3 +2,32 @@
 variables:
   pulp_worker_count:
     help: Number of Pulp workers. Defaults to 8 or the number of CPU cores, whichever is smaller.
+  pulp_allowed_content_checksums_add:
+    help: Allow a Pulp content checksum. Can be specified multiple times.
+    parameter: --pulp-allowed-content-checksum-add
+    action: append_unique
+    choices:
+      - md5
+      - sha1
+      - sha224
+      - sha384
+      - sha512
+    persist: false
+  pulp_allowed_content_checksums_remove:
+    help: Disallow a Pulp content checksum. Can be specified multiple times. SHA256 is required and cannot be removed.
+    parameter: --pulp-allowed-content-checksum-remove
+    action: append_unique
+    choices:
+      - md5
+      - sha1
+      - sha224
+      - sha384
+      - sha512
+    persist: false
+  pulp_allowed_content_checksums_reset:
+    help: >-
+      Restore foremanctl's default allowed Pulp content checksums
+      (sha1, sha224, sha256, sha384, sha512).
+    parameter: --pulp-allowed-content-checksums-reset
+    action: store_true
+    persist: false
