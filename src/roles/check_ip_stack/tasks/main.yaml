@@ -11,7 +11,7 @@
       IPv4: default gateway {{  check_ip_stack_ipv4_gw_state }}, loopback 127.0.0.1 {{ check_ip_stack_ipv4_lo_state }}.
       IPv6: default gateway {{ check_ip_stack_ipv6_gw_state }}, loopback ::1 {{ check_ip_stack_ipv6_lo_state }}.
       Configure a complete IPv4 or IPv6 network stack and retry.
-      {{ 'See https://access.redhat.com/solutions/5045841 for more details.' if (enabled_features | has_feature('theme-satellite')) else '' }}
+      {{ 'See https://access.redhat.com/solutions/5045841 for more details.' if (check_ip_stack_enabled_features | has_feature('theme-satellite')) else '' }}
   vars:
     check_ip_stack_lo_ipv4: >-
       {{ ([ansible_facts.lo.ipv4] | map(attribute='address') | list)

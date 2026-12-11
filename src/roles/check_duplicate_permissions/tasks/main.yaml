@@ -2,10 +2,10 @@
 # TODO: Remove this role one release after https://projects.theforeman.org/issues/38465 is addressed.
 - name: Query for duplicate permissions
   community.postgresql.postgresql_query:
-    login_db: "{{ foreman_database_name }}"
-    login_user: "{{ foreman_database_user }}"
-    login_password: "{{ foreman_database_password }}"
-    login_host: "{{ database_management_host }}"
+    login_db: "{{ check_duplicate_permissions_database_name }}"
+    login_user: "{{ check_duplicate_permissions_database_user }}"
+    login_password: "{{ check_duplicate_permissions_database_password }}"
+    login_host: "{{ check_duplicate_permissions_database_management_host }}"
     query: |
       SELECT id, name
       FROM permissions p

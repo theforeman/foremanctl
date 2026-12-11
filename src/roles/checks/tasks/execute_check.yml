@@ -3,6 +3,28 @@
     - name: Execute check role
       ansible.builtin.include_role:
         name: "{{ item }}"
+      vars:
+        check_database_connection_databases: "{{ checks_databases }}"
+        check_database_connection_database_mode: "{{ checks_database_mode }}"
+        check_duplicate_permissions_database_management_host: "{{ checks_database_host }}"
+        check_duplicate_permissions_database_name: "{{ checks_foreman_database_name }}"
+        check_duplicate_permissions_database_user: "{{ checks_foreman_database_user }}"
+        check_duplicate_permissions_database_password: "{{ checks_foreman_database_password }}"
+        check_features_features: "{{ checks_requested_features }}"
+        check_features_enabled_features: "{{ checks_enabled_features }}"
+        check_foreman_api_foreman_url: "{{ checks_foreman_url }}"
+        check_foreman_api_enabled_features: "{{ checks_enabled_features }}"
+        check_foreman_tasks_database_management_host: "{{ checks_database_host }}"
+        check_foreman_tasks_database_name: "{{ checks_foreman_database_name }}"
+        check_foreman_tasks_database_user: "{{ checks_foreman_database_user }}"
+        check_foreman_tasks_database_password: "{{ checks_foreman_database_password }}"
+        check_foreman_tasks_enabled_features: "{{ checks_enabled_features }}"
+        check_host_facts_count_database_management_host: "{{ checks_database_host }}"
+        check_host_facts_count_database_name: "{{ checks_foreman_database_name }}"
+        check_host_facts_count_database_user: "{{ checks_foreman_database_user }}"
+        check_host_facts_count_database_password: "{{ checks_foreman_database_password }}"
+        check_ip_stack_enabled_features: "{{ checks_enabled_features }}"
+        check_system_requirements_tuning: "{{ checks_tuning }}"
   rescue:
     - name: Record check result
       ansible.builtin.set_fact:

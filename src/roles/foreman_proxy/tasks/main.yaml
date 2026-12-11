@@ -4,7 +4,7 @@
     path: /etc/tmpfiles.d/tftp.conf
     state: absent
   when:
-    - not (enabled_features | has_feature('tftp')) or foreman_proxy_tftp_root != '/var/lib/tftpboot'
+    - not (foreman_proxy_enabled_features | has_feature('tftp')) or foreman_proxy_tftp_root != '/var/lib/tftpboot'
 
 - name: Deploy foreman-proxy image
   ansible.builtin.include_tasks: image.yaml
@@ -33,7 +33,7 @@
       - 'foreman-proxy-foreman-ssl-key,type=mount,target=/etc/foreman-proxy/foreman_ssl_key.pem'
     volumes: >-
       {{ [foreman_proxy_tftp_root + ':/var/lib/tftpboot:rw']
-         if enabled_features | has_feature('tftp') else [] }}
+         if foreman_proxy_enabled_features | has_feature('tftp') else [] }}
     quadlet_options:
       - "HttpProxy=false"
       - |
@@ -54,18 +54,18 @@
 - name: Configure features
   ansible.builtin.include_tasks: feature.yaml
   vars:
-    feature_enabled: "true"
+    _feature_enabled: "true"
   loop: "{{ foreman_proxy_features }}"
   loop_control:
-    loop_var: feature_name
+    loop_var: _feature_name
 
 - name: Disable features
   ansible.builtin.include_tasks: feature.yaml
   vars:
-    feature_enabled: "false"
+    _feature_enabled: "false"
   loop: "{{ foreman_proxy_disabled_features }}"
   loop_control:
-    loop_var: feature_name
+    loop_var: _feature_name
 
 - name: Run daemon reload to make Quadlet create the service files
   ansible.builtin.systemd:
