@@ -21,6 +21,9 @@
     - role: pre_install
     - role: certificates
     - role: postgresql
+    - role: postgresql_bpchar_reindex
+      vars:
+        postgresql_bpchar_reindex_manage_services: false
 
   tasks:
     - name: Fetch PostgreSQL SSL CA

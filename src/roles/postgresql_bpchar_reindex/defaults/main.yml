@@ -1,0 +1,7 @@
+---
+# Share completion with foreman-installer, including after container initialization
+# moves an existing cluster into userdata. Explicit marker paths still override this.
+postgresql_bpchar_reindex_marker: >-
+  {{ postgresql_data_dir | default('/var/lib/pgsql/data') }}/{{ 'userdata/' if postgresql_bpchar_reindex_userdata.stat.exists else '' }}.foreman-bpchar-reindex
+# Database-only provisioners have no Foreman application target.
+postgresql_bpchar_reindex_manage_services: true

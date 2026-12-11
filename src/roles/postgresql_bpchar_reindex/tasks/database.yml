@@ -1,0 +1,37 @@
+---
+# CHAR(n) is safe from the wrong-results bug, but its old metapage flag is
+# rejected by amcheck too. Select by opclass, not typmod. Rebuild matching
+# indexes once per cluster; ordinary catalogs do not expose that stored flag.
+# INCLUDE indexes never support deduplication and need no metadata repair.
+- name: "Find bpchar B-tree indexes in {{ postgresql_bpchar_reindex_database }}"
+  community.postgresql.postgresql_query:
+    login_db: "{{ postgresql_bpchar_reindex_database }}"
+    login_host: "{{ database_management_host }}"
+    login_port: "{{ database_port }}"
+    login_user: postgres
+    login_password: "{{ postgresql_admin_password }}"
+    query: |
+      SELECT pg_catalog.format('REINDEX INDEX %I.%I', n.nspname, c.relname) AS statement
+      FROM pg_catalog.pg_index AS i
+      JOIN pg_catalog.pg_class AS c ON c.oid = i.indexrelid
+      JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+      JOIN pg_catalog.pg_am AS am ON am.oid = c.relam
+      WHERE i.indisvalid AND c.relkind = 'i' AND c.relpersistence != 't' AND am.amname = 'btree'
+        AND i.indnatts = i.indnkeyatts
+        AND EXISTS (
+          SELECT 1 FROM pg_catalog.pg_opclass AS opc
+          WHERE opc.oid = ANY(i.indclass)
+            AND opc.opcnamespace = 'pg_catalog'::pg_catalog.regnamespace
+            AND opc.opcname IN ('bpchar_ops', 'bpchar_pattern_ops')
+        )
+      ORDER BY n.nspname, c.relname;
+  register: postgresql_bpchar_reindex_indexes
+  changed_when: false
+
+- name: "Plan bpchar maintenance in {{ postgresql_bpchar_reindex_database }}"
+  ansible.builtin.set_fact:
+    postgresql_bpchar_reindex_plan: >-
+      {{ postgresql_bpchar_reindex_plan +
+         [{'database': postgresql_bpchar_reindex_database,
+           'statements': postgresql_bpchar_reindex_indexes.query_result | map(attribute='statement') | list}] }}
+  when: postgresql_bpchar_reindex_indexes.query_result | length > 0
