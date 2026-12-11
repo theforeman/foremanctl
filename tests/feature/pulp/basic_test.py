@@ -131,7 +131,9 @@ def test_pulp_manager_check(server):
 def test_pulp_allowed_content_checksums_settings(server, container):
     state_dir = Path(os.environ.get('OBSAH_STATE', '.var/lib/foremanctl'))
     saved = yaml.safe_load((state_dir / 'pulp-allowed-content-checksums.yaml').read_text())
-    expected = saved['pulp_allowed_content_checksums']
+    optional_checksums = saved['pulp_allowed_content_checksums']
+    assert 'sha256' not in optional_checksums
+    expected = ['sha256', *optional_checksums]
     py = (
         'from django.conf import settings; import json; '
         'print(json.dumps(list(settings.ALLOWED_CONTENT_CHECKSUMS)))'

@@ -30,13 +30,20 @@ pulp_pulp_url: "http://{{ pulp_name }}:24817"
 # Pulp's own hostnames accepted in HTTP Host headers (Django ALLOWED_HOSTS).
 pulp_allowed_hosts: "{{ [pulp_name, 'localhost'] + (server_aliases | default([])) }}"
 
+pulp_required_content_checksums:
+  - sha256
 pulp_default_allowed_content_checksums:
   - sha1
   - sha224
-  - sha256
   - sha384
   - sha512
 pulp_allowed_content_checksums: "{{ pulp_default_allowed_content_checksums }}"
+pulp_effective_allowed_content_checksums: >-
+  {{
+    (pulp_required_content_checksums + pulp_allowed_content_checksums)
+    | unique
+    | sort
+  }}
 pulp_allowed_content_checksums_file: "{{ obsah_state_path }}/pulp-allowed-content-checksums.yaml"
 pulp_allowed_content_checksums_add: []
 pulp_allowed_content_checksums_remove: []
@@ -112,7 +119,7 @@ pulp_settings_other_env:
   PULP_ALLOWED_EXPORT_PATHS: >-
     {{ pulp_default_export_paths + pulp_export_paths }}
   PULP_ALLOWED_CONTENT_CHECKSUMS: >-
-    {{ pulp_allowed_content_checksums | to_json }}
+    {{ pulp_effective_allowed_content_checksums | to_json }}
 
 pulp_settings_env: "{{ pulp_settings_database_env | ansible.builtin.combine(pulp_settings_other_env) }}"
 
