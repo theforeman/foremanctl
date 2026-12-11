@@ -1,7 +1,10 @@
+import json
 import os
 import re
 import shutil
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -366,3 +369,73 @@ def test_health_check_passes_after_backup(server, backup_result):
     """Verify system is healthy after backup using foremanctl health check"""
     result = subprocess.run(['./foremanctl', 'health'], capture_output=True, text=True)
     assert result.returncode == 0, f"Health check should pass after backup. Output:\n{result.stdout}\n{result.stderr}"
+
+
+def active_unit_timestamps(server, *patterns):
+    units = server.check_output(
+        'systemctl list-units --state=active --output=json ' + ' '.join(['%s'] * len(patterns)), *patterns,
+    )
+    return {
+        unit['unit']: server.check_output('systemctl show --value -p ActiveEnterTimestampMonotonic %s', unit['unit'])
+        for unit in json.loads(units)
+    }
+
+
+@pytest.mark.parametrize('case', ['split', 'skip', 'failure'])
+def test_online_backup(server, server_hostname, server_fqdn, local_request, expected_databases, case):
+    workers = active_unit_timestamps(server, 'pulp-worker@*.service', 'dynflow-sidekiq@worker*.service')
+    kept = active_unit_timestamps(server, 'foreman.target', 'foreman.service', 'dynflow-sidekiq@orchestrator.service',
+                                  'pulp-api.service', 'pulp-content.service', 'candlepin.service', 'postgresql.service',
+                                  'valkey.service')
+    assert workers
+    if 'foreman.service' in kept:
+        assert {'dynflow-sidekiq@worker.service', 'dynflow-sidekiq@worker-hosts-queue.service'} <= workers.keys()
+        assert 'dynflow-sidekiq@orchestrator.service' in kept
+    if 'pulp-api.service' in kept:
+        assert any(unit.startswith('pulp-worker@') for unit in workers)
+
+    directory = server.check_output('mktemp -d /tmp/foremanctl-online-backup-XXXXXXXX')
+    args = ['./foremanctl', 'backup', '--online', directory, '--target-host', server_hostname]
+    env = os.environ.copy()
+    if case == 'failure':
+        env['OBSAH_ALLOW_EXTRA_VARS'] = 'true'
+        args.extend(['--extra-vars', f'backup_pulp_storage_path={directory}/missing'])
+    elif case == 'split':
+        args.extend(['--tar-volume-size', '5M'])
+    else:
+        args.append('--skip-pulp-content')
+
+    saw_workers_stopped = False
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            backup = pool.submit(subprocess.run, args, env=env, capture_output=True, text=True, timeout=600)
+            while not backup.done():
+                response = local_request.get(f'https://{server_fqdn}/api/status', auth=('admin', 'changeme'),
+                                             verify=False, timeout=5)
+                assert response.status_code == 200
+                states = server.run('systemctl is-active ' + ' '.join(['%s'] * len(workers)), *workers)
+                saw_workers_stopped |= set(states.stdout.splitlines()) == {'inactive'}
+                time.sleep(0.5)
+            result = backup.result()
+
+        assert saw_workers_stopped, result.stdout
+        restarted = active_unit_timestamps(server, *workers)
+        assert restarted.keys() == workers.keys()
+        assert all(restarted[unit] != workers[unit] for unit in workers)
+        assert active_unit_timestamps(server, *kept) == kept
+        if case == 'failure':
+            assert result.returncode != 0
+            assert 'Backup failed' in result.stdout
+            assert not server.check_output('find %s -name metadata.yml', directory)
+        else:
+            assert result.returncode == 0, result.stdout + result.stderr
+            metadata_file = server.check_output('find %s -name metadata.yml', directory)
+            metadata = yaml.safe_load(server.file(metadata_file).content_string)
+            assert metadata['type'] == 'online'
+            assert ('pulp_content' in metadata['backed_up_components']) == (case == 'split')
+            assert (metadata['pulp_volume_count'] > 0) == (case == 'split')
+            for database in expected_databases:
+                dump = Path(metadata_file).parent / (metadata['database_mapping'][database] + '.dump')
+                assert server.file(str(dump)).size > 0
+    finally:
+        server.run('rm -rf -- %s', directory)

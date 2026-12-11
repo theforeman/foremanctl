@@ -25,6 +25,8 @@
           "{{ obsah_state_path | basename }}"
       delegate_to: localhost
       become: false
+      register: backup_state_archive
+      failed_when: backup_state_archive.rc not in ([0, 1] if backup_online else [0])  # 1 = file change during archive
       changed_when: true
 
     - name: Copy foremanctl state archive to target
