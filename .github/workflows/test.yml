@@ -132,6 +132,9 @@ jobs:
         if: matrix.database == 'external'
         run: |
           ./forge remote-database
+      - name: Configure bind
+        run: |
+          ./forge bind
       - name: Configure repositories
         run: |
           ./forge setup-repositories
@@ -180,6 +183,8 @@ jobs:
             --add-feature tftp \
             --tftp-servername quadlet.example.com \
             ${{ matrix.box == 'centos/stream10' && matrix.database == 'internal' && '--add-feature dhcp --foreman-proxy-dhcp-kea-url http://127.0.0.1:18000' || '' }} \
+            --add-feature dns \
+            --dns-provider nsupdate --dns-server 127.0.0.1 --dns-nsupdate-keyfile $(pwd)/.var/lib/foremanctl/rndc.key \
             ${{ matrix.iop == 'enabled' && '--add-feature iop' || '' }}
       - name: Run tests
         run: |
@@ -365,6 +370,9 @@ jobs:
       - name: Start VMs
         run: |
           ./forge vms start --vms "quadlet client"
+      - name: Configure bind
+        run: |
+          ./forge bind
       - name: Configure repositories
         run: |
           ./forge setup-repositories
@@ -573,6 +581,9 @@ jobs:
       - name: Start VMs
         run: |
           ./forge vms start --vms "quadlet client"
+      - name: Configure bind
+        run: |
+          ./forge bind
       - name: Configure repositories
         run: |
           ./forge setup-repositories
@@ -593,7 +604,9 @@ jobs:
       - name: Deploy features
         run: |
           ./foremanctl deploy \
-            --add-feature bmc
+            --add-feature bmc \
+            --add-feature dns \
+            --dns-provider nsupdate --dns-server 127.0.0.1 --dns-nsupdate-keyfile $(pwd)/.var/lib/foremanctl/rndc.key
       - name: Run tests
         run: |
           ./forge test --pytest-args="--featureset=satellite"
