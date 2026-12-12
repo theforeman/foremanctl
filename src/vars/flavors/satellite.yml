@@ -10,6 +10,7 @@ flavor_features:
   - ansible
   - azure-rm
   - google
+  - openscap
   - remote-execution
   - rh-cloud
   - theme-satellite

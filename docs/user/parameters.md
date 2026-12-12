@@ -151,6 +151,7 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--container-gateway-database-max-connections` | Maximum number of database connections for the container gateway. Defaults to `30`. Applies when the `container-gateway` feature is enabled. | `--foreman-proxy-content-container-gateway-database-max-connections` |
 | `--container-gateway-database-pool-timeout` | Time in seconds to wait for a database connection from the container gateway pool. Defaults to `30`. Applies when the `container-gateway` feature is enabled. | `--foreman-proxy-content-container-gateway-database-pool-timeout` |
 | `--add-feature bmc` | Enable BMC feature | `--foreman-proxy-bmc` |
+| `--add-feature openscap` | Enable OpenSCAP compliance auditing | `--enable-foreman-plugin-openscap`, `--enable-foreman-proxy-plugin-openscap`, `--enable-foreman-cli-openscap` |
 | `--add-feature content/ostree` | Enable OSTree content type | `--foreman-proxy-content-enable-ostree` |
 | `--bmc-ipmi-implementation` | IPMI implementation to use for BMC | `--foreman-proxy-bmc-default-provider` |
 | `--bmc-redfish-verify-ssl` | Verify SSL certificates for Redfish BMC connections | `--foreman-proxy-bmc-redfish-verify-ssl` |
@@ -175,6 +176,8 @@ There are multiple use cases from the users perspective that dictate what parame
 
 | Installer Parameter | Description | Module | Puppet Parameter |
 | ------------------- | ----------- | ------ | ---------------- |
+| `--foreman-proxy-plugin-openscap-ansible-module` | Install the Ansible role for deploying OpenSCAP policies | foreman_proxy::plugin::openscap | ansible_module |
+| `--foreman-proxy-plugin-openscap-puppet-module` | Install the Puppet module for deploying OpenSCAP policies | foreman_proxy::plugin::openscap | puppet_module |
 | `--foreman-proxy-fqdn` | FQDN of the foreman proxy | foreman_proxy | fqdn |
 | `--foreman-proxy-register-in-foreman` | | foreman_proxy | register_in_foreman |
 | `--foreman-proxy-trusted-hosts` | | foreman_proxy | trusted_hosts |
@@ -210,8 +213,6 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--foreman-proxy-puppet` | | foreman_proxy | puppet |
 | `--foreman-proxy-puppetca` | | foreman_proxy | puppetca |
 | `--foreman-proxy-plugin-remote-execution-script-mode` | | foreman_proxy::plugin::remote_execution_script | mode |
-| `--foreman-proxy-plugin-openscap-ansible-module` | | foreman_proxy::plugin::openscap | ansible_module |
-| `--foreman-proxy-plugin-openscap-puppet-module` | | foreman_proxy::plugin::openscap | puppet_module |
 | `--foreman-proxy-http` | | | |
 | `--foreman-proxy-plugin-ansible-working-dir` | | | |
 | `--foreman-proxy-plugin-dhcp-infoblox-dns-view` | | | |
