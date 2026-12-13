@@ -124,6 +124,7 @@ templates:
   description: Templates feature for foreman-proxy
   foreman_proxy:
     plugin_name: templates
+    protocol: both
 tftp:
   description: TFTP integration for foreman-proxy using an externally managed TFTP server
   foreman_proxy:
@@ -134,6 +135,7 @@ registration:
   description: Host registration feature for foreman-proxy
   foreman_proxy:
     plugin_name: registration
+    protocol: https
   dependencies:
     - templates
 theme-satellite:
