@@ -139,6 +139,19 @@
         file: pulp_content.yaml
       when: not skip_pulp_content | default(false)
 
+    - name: Check whether the proxy mounts OpenSCAP storage
+      ansible.builtin.stat:
+        path: /etc/containers/systemd/foreman-proxy.container.d/openscap-volumes.conf
+      register: backup_openscap_mount
+
+    - name: Back up OpenSCAP reports and spool  # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: >-
+          tar --create --gzip --file="{{ backup_dir_full }}/openscap.tar.gz"
+          --listed-incremental=/dev/null -C /var/lib/foreman-proxy/openscap reports spool
+      changed_when: true
+      when: backup_openscap_mount.stat.exists
+
     - name: Generate backup metadata
       ansible.builtin.include_tasks:
         file: metadata.yaml

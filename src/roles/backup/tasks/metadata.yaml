@@ -92,6 +92,8 @@
             'container_images',
             'foremanctl_state'
           ] + (
+            ['openscap'] if backup_openscap_mount.stat.exists else []
+          ) + (
             ['pulp_content']
             if (backup_pulp_content_backup_check.stat.exists | default(false))
                or (backup_pulp_content_volumes_check.matched | default(0) > 0)

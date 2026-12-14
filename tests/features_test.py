@@ -92,6 +92,7 @@ EXPECTED_FEATURES = {
         'content/rpm',
         'foreman-proxy',
         'httpd',
+        'openscap',
         'pulp',
         'registration',
         'templates',

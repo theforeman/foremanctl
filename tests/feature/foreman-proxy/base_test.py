@@ -2,6 +2,7 @@ import datetime
 import json
 import re
 import shlex
+import uuid
 
 import pytest
 import yaml
@@ -116,18 +117,38 @@ def test_openscap_persistent_storage(server):
     settings = yaml.safe_load(server.check_output(
         'podman exec foreman-proxy cat /etc/foreman-proxy/settings.d/openscap.yml'
     ))
-    for setting, directory in {
+    directories = {
         ':spooldir': 'spool',
         ':reportsdir': 'reports',
         ':contentdir': 'content',
         ':tailoring_dir': 'tailoring',
         ':failed_dir': 'failed',
         ':corrupted_dir': 'corrupted',
-    }.items():
+    }
+    for setting, directory in directories.items():
         path = f'{root}/{directory}'
         assert settings[setting] == path
         assert server.file(path).is_directory
         assert server.run('podman exec foreman-proxy test -w %s', path).succeeded, f'{path} is not writable by Smart Proxy'
+
+    inspect_id = "podman inspect --format '{{.Id}}' foreman-proxy"
+    original_id = server.check_output(inspect_id)
+    token = uuid.uuid4().hex
+    markers = {}
+    try:
+        for directory in directories.values():
+            path = f'{root}/{directory}/.foremanctl-test-{token}'
+            markers[path] = f'{directory}-{token}'
+            server.check_output('echo %s | podman exec -i foreman-proxy tee %s', markers[path], path)
+
+        server.check_output('systemctl restart foreman-proxy.service')
+        assert server.check_output(inspect_id) != original_id, 'Restart did not replace the proxy container'
+        for path, expected in markers.items():
+            assert server.check_output('podman exec foreman-proxy cat %s', path) == expected, path
+    finally:
+        # The host bind mount remains accessible even if the proxy fails to restart.
+        for path in markers:
+            server.run('rm -f -- %s', path)
 
 
 @pytest.mark.feature('remote-execution')
