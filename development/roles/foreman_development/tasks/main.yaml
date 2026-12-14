@@ -173,6 +173,14 @@
   become: true
   become_user: "{{ foreman_development_user }}"
 
+- name: Pin bootsnap for Ruby 3.4+ compatibility
+  ansible.builtin.lineinfile:
+    path: "{{ foreman_development_foreman_dir }}/bundler.d/development.rb"
+    regexp: "gem.*bootsnap"
+    line: "  gem('bootsnap', '>= 1.18.4', :require => false)"
+  become: true
+  become_user: "{{ foreman_development_user }}"
+
 - name: Resolve Foreman development plugin dependencies
   ansible.builtin.set_fact:
     foreman_development_resolved_plugins: >-
