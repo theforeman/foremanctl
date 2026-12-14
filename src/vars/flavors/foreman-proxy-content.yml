@@ -10,6 +10,17 @@ flavor_features:
   - templates
   - registration
 
+# Optional features offered by the installed catalog; not enabled by default.
+flavor_available_features:
+  - ansible
+  - bmc
+  - content/ostree
+  - dhcp
+  - dns
+  - dynflow
+  - remote-execution
+  - tftp
+
 pulp_mirror: true
 pulp_rhsm_url: "https://{{ ansible_facts['fqdn'] }}/rhsm"
 

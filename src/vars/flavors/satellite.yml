@@ -18,6 +18,19 @@ flavor_features:
   - hammer
   - foreman-proxy
 
+# Optional features offered by the installed catalog; not enabled by default.
+flavor_available_features:
+  - bmc
+  - cloud-connector
+  - content/ostree
+  - dhcp
+  - dns
+  - dynflow
+  - iop
+  - registration
+  - templates
+  - tftp
+
 checks_to_execute:
   - check_features
   - check_hostname

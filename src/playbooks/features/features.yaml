@@ -5,13 +5,38 @@
   tags:
     - foremanctl_suppress_default_output
   vars:
-    flavor: katello
     list_enabled: false
+    feature_parameters_path: "{{ obsah_state_path }}/parameters.yaml"
+    deployed_flavor: >-
+      {{ ((lookup('ansible.builtin.file', feature_parameters_path)
+           | from_yaml | default({}, true)).deployment_flavor | default(''))
+         if deployment_marker.stat.exists and feature_parameters_file.stat.exists else '' }}
   vars_files:
     - "../../vars/defaults.yml"
-    - "../../vars/flavors/{{ flavor }}.yml"
     - "../../vars/base.yaml"
   tasks:
+    - name: Check whether a deployment has completed
+      ansible.builtin.stat:
+        path: "{{ obsah_state_path }}/.installed"
+      delegate_to: localhost
+      become: false
+      register: deployment_marker
+
+    - name: Check for saved deployment parameters
+      ansible.builtin.stat:
+        path: "{{ feature_parameters_path }}"
+      delegate_to: localhost
+      become: false
+      register: feature_parameters_file
+
+    - name: Load the flavor catalog
+      ansible.builtin.include_vars:
+        file: "../../vars/flavors/{{ deployed_flavor or 'katello' }}.yml"
+
     - name: Print features
       ansible.builtin.debug:
-        msg: "{{ enabled_features | list_all_features(list_enabled) }}"
+        msg: >-
+          {{ enabled_features | list_all_features(
+            list_enabled,
+            (flavor_available_features | default([])) if deployed_flavor else none
+          ) }}
