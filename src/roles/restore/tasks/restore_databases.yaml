@@ -2,7 +2,7 @@
 - name: Create Podman secret for PostgreSQL admin password
   containers.podman.podman_secret:
     name: postgresql-admin-password
-    data: "{{ postgresql_admin_password }}"
+    data: "{{ restore_postgresql_admin_password }}"
     force: true
 
 - name: Start PostgreSQL for restore
@@ -12,7 +12,7 @@
 
 - name: Wait for PostgreSQL readiness
   ansible.builtin.command:
-    cmd: pg_isready --host={{ database_management_host }} --port={{ database_port }}
+    cmd: pg_isready --host={{ restore_database_host }} --port={{ restore_database_port }}
   register: restore_pg_ready
   retries: "{{ restore_postgresql_ready_retries }}"
   delay: "{{ restore_postgresql_ready_delay }}"
@@ -28,7 +28,7 @@
       dump_file: "{{ restore_backup_metadata.database_mapping[item.name] }}.dump"
       database: "{{ item.database }}"
       user: "{{ item.user }}"
-  loop: "{{ databases | selectattr('name', 'in', restore_backup_metadata.databases) | list }}"
+  loop: "{{ restore_databases | selectattr('name', 'in', restore_backup_metadata.databases) | list }}"
   loop_control:
     label: "{{ item.name }}"
 
@@ -45,10 +45,10 @@
   community.postgresql.postgresql_db:
     name: "{{ item.database }}"
     state: absent
-    login_host: "{{ database_management_host }}"
-    login_port: "{{ database_port }}"
+    login_host: "{{ restore_database_host }}"
+    login_port: "{{ restore_database_port }}"
     login_user: postgres
-    login_password: "{{ postgresql_admin_password }}"
+    login_password: "{{ restore_postgresql_admin_password }}"
   loop: "{{ restore_databases_to_restore }}"
   loop_control:
     label: "{{ item.database }}"
@@ -58,10 +58,10 @@
     name: "{{ item.database }}"
     state: present
     owner: "{{ item.user }}"
-    login_host: "{{ database_management_host }}"
-    login_port: "{{ database_port }}"
+    login_host: "{{ restore_database_host }}"
+    login_port: "{{ restore_database_port }}"
     login_user: postgres
-    login_password: "{{ postgresql_admin_password }}"
+    login_password: "{{ restore_postgresql_admin_password }}"
   loop: "{{ restore_databases_to_restore }}"
   loop_control:
     label: "{{ item.database }}"
@@ -70,10 +70,10 @@
   community.postgresql.postgresql_ext:
     name: postgres_fdw
     login_db: "{{ item.database }}"
-    login_host: "{{ database_management_host }}"
-    login_port: "{{ database_port }}"
+    login_host: "{{ restore_database_host }}"
+    login_port: "{{ restore_database_port }}"
     login_user: postgres
-    login_password: "{{ postgresql_admin_password }}"
+    login_password: "{{ restore_postgresql_admin_password }}"
   loop: "{{ restore_databases_to_restore }}"
   loop_control:
     label: "{{ item.database }}"
@@ -83,13 +83,13 @@
   ansible.builtin.command:
     cmd: >
       pg_restore
-      --host={{ database_management_host }}
-      --port={{ database_port }}
+      --host={{ restore_database_host }}
+      --port={{ restore_database_port }}
       --username=postgres
       --dbname={{ item.database }}
       "{{ restore_backup_dir }}/{{ item.dump_file }}"
   environment:
-    PGPASSWORD: "{{ postgresql_admin_password }}"
+    PGPASSWORD: "{{ restore_postgresql_admin_password }}"
   loop: "{{ restore_databases_to_restore }}"
   loop_control:
     label: "{{ item.dump_file }} -> {{ item.database }}"

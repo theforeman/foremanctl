@@ -1,10 +1,10 @@
 ---
 - name: Query hosts for facts count
   community.postgresql.postgresql_query:
-    login_db: "{{ foreman_database_name }}"
-    login_user: "{{ foreman_database_user }}"
-    login_password: "{{ foreman_database_password }}"
-    login_host: "{{ database_management_host }}"
+    login_db: "{{ check_host_facts_count_database_name }}"
+    login_user: "{{ check_host_facts_count_database_user }}"
+    login_password: "{{ check_host_facts_count_database_password }}"
+    login_host: "{{ check_host_facts_count_database_management_host }}"
     query: |
       SELECT fact_values.host_id, count(fact_values.id) as count
       FROM fact_values

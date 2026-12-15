@@ -15,13 +15,13 @@
   block:
     - name: Ensure pulp storage directory exists
       ansible.builtin.file:
-        path: "{{ pulp_storage_path }}"
+        path: "{{ restore_pulp_storage_path }}"
         state: directory
         mode: '0755'
 
     - name: Remove existing pulp media directory for full restore
       ansible.builtin.file:
-        path: "{{ pulp_storage_path }}/media"
+        path: "{{ restore_pulp_storage_path }}/media"
         state: absent
       when: not restore_is_incremental
 
@@ -36,7 +36,7 @@
           find "{{ restore_backup_dir }}" -maxdepth 1 -type f -name "pulp-content.tar.gz.part*" -print0 |
           sort --zero-terminated |
           xargs --null cat |
-          tar --extract --gzip --file - --listed-incremental=/dev/null --directory="{{ pulp_storage_path }}"
+          tar --extract --gzip --file - --listed-incremental=/dev/null --directory="{{ restore_pulp_storage_path }}"
         executable: /bin/bash
       when: restore_pulp_content_volumes.matched > 0
       changed_when: true
@@ -46,7 +46,7 @@
         cmd: >
           tar --extract --gzip --file="{{ restore_backup_dir }}/pulp-content.tar.gz"
           --listed-incremental=/dev/null
-          --directory="{{ pulp_storage_path }}"
+          --directory="{{ restore_pulp_storage_path }}"
       when:
         - restore_pulp_content_check.stat.exists
         - restore_pulp_content_volumes.matched == 0
@@ -54,14 +54,14 @@
 
     - name: Check ownership of restored Pulp content
       ansible.builtin.stat:
-        path: "{{ pulp_storage_path }}/media"
+        path: "{{ restore_pulp_storage_path }}/media"
       register: restore_pulp_media_ownership
 
     - name: Fix ownership after restore for non-root containers
       ansible.builtin.file:
-        path: "{{ pulp_storage_path }}"
-        owner: "{{ pulp_container_uid }}"
-        group: "{{ pulp_container_gid }}"
+        path: "{{ restore_pulp_storage_path }}"
+        owner: "{{ restore_pulp_container_uid }}"
+        group: "{{ restore_pulp_container_gid }}"
         recurse: true
       when:
         - restore_pulp_media_ownership.stat.exists
@@ -75,24 +75,24 @@
         group: root
         mode: '0600'
       loop:
-        - "{{ pulp_storage_path }}/django_secret_key"
-        - "{{ pulp_storage_path }}/database_fields.symmetric.key"
+        - "{{ restore_pulp_storage_path }}/django_secret_key"
+        - "{{ restore_pulp_storage_path }}/database_fields.symmetric.key"
 
     - name: Verify Pulp encryption key was restored
       ansible.builtin.stat:
-        path: "{{ pulp_storage_path }}/database_fields.symmetric.key"
+        path: "{{ restore_pulp_storage_path }}/database_fields.symmetric.key"
       register: restore_pulp_encryption_key
       failed_when: not restore_pulp_encryption_key.stat.exists
 
     - name: Verify Django secret key was restored
       ansible.builtin.stat:
-        path: "{{ pulp_storage_path }}/django_secret_key"
+        path: "{{ restore_pulp_storage_path }}/django_secret_key"
       register: restore_django_secret_key
       failed_when: not restore_django_secret_key.stat.exists
 
     - name: Count restored media files
       ansible.builtin.find:
-        paths: "{{ pulp_storage_path }}/media"
+        paths: "{{ restore_pulp_storage_path }}/media"
         file_type: file
         recurse: true
       register: restore_pulp_media_files

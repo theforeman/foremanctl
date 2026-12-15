@@ -21,6 +21,8 @@
     - role: pre_install
     - role: certificates
     - role: postgresql
+      vars:
+        postgresql_database_management_host: "{{ database_management_host }}"
 
   tasks:
     - name: Fetch PostgreSQL SSL CA

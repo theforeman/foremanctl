@@ -4,7 +4,7 @@
     file: validate.yaml
 
 - name: Perform restore operations
-  when: not validate | default(false)
+  when: not restore_validate
   block:
     - name: Restore foremanctl state
       ansible.builtin.include_tasks:

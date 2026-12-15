@@ -35,7 +35,7 @@
       INGRESS_METRICSPORT: "3001"
     volumes:
       - "{{ iop_ingress_archive_volume }}:{{ iop_ingress_archive_path }}:rw"
-    network: "{{ foreman_core_network_container_networks }}"
+    network: "{{ iop_ingress_foreman_core_network_container_networks }}"
     quadlet_options:
       - "HttpProxy=false"
       - |

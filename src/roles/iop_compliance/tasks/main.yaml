@@ -44,7 +44,7 @@
     image: iop-compliance.image
     state: quadlet
     command: sh -c "bundle exec rake db:abort_if_pending_migrations"
-    network: "{{ foreman_core_network_container_networks }}"
+    network: "{{ iop_compliance_foreman_core_network_container_networks }}"
     volumes: "{{ iop_compliance_database_volumes }}"
     env: "{{ iop_compliance_common_env }}"
     secrets: "{{ iop_compliance_common_secrets }}"
@@ -68,7 +68,7 @@
     image: iop-compliance.image
     state: quadlet
     command: sh -c "bundle exec rake db:migrate --trace"
-    network: "{{ foreman_core_network_container_networks }}"
+    network: "{{ iop_compliance_foreman_core_network_container_networks }}"
     volumes: "{{ iop_compliance_database_volumes }}"
     env: "{{ iop_compliance_common_env }}"
     secrets: "{{ iop_compliance_common_secrets }}"
@@ -90,7 +90,7 @@
     name: iop-service-compliance-backend
     image: iop-compliance.image
     state: quadlet
-    network: "{{ foreman_core_network_container_networks }}"
+    network: "{{ iop_compliance_foreman_core_network_container_networks }}"
     volumes: "{{ iop_compliance_database_volumes }}"
     env: >-
       {{ iop_compliance_common_env | combine({
@@ -119,7 +119,7 @@
     name: iop-service-compliance-ssg
     image: iop-compliance-ssg.image
     state: quadlet
-    network: "{{ foreman_core_network_container_networks }}"
+    network: "{{ iop_compliance_foreman_core_network_container_networks }}"
     quadlet_options:
       - "HttpProxy=false"
       - |
@@ -145,7 +145,7 @@
         'MALLOC_ARENA_MAX': '2',
       }) }}
     secrets: "{{ iop_compliance_common_secrets }}"
-    network: "{{ foreman_core_network_container_networks }}"
+    network: "{{ iop_compliance_foreman_core_network_container_networks }}"
     volumes: "{{ iop_compliance_database_volumes }}"
     quadlet_options:
       - "HttpProxy=false"
@@ -169,7 +169,7 @@
         'APPLICATION_TYPE': 'compliance-goodjob',
       }) }}
     secrets: "{{ iop_compliance_common_secrets }}"
-    network: "{{ foreman_core_network_container_networks }}"
+    network: "{{ iop_compliance_foreman_core_network_container_networks }}"
     volumes: "{{ iop_compliance_database_volumes }}"
     quadlet_options:
       - "HttpProxy=false"
@@ -192,7 +192,7 @@
         'APPLICATION_TYPE': 'compliance-import-ssg',
       }) }}
     secrets: "{{ iop_compliance_common_secrets }}"
-    network: "{{ foreman_core_network_container_networks }}"
+    network: "{{ iop_compliance_foreman_core_network_container_networks }}"
     volumes: "{{ iop_compliance_database_volumes }}"
     quadlet_options:
       - "HttpProxy=false"

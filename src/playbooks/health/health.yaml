@@ -15,6 +15,19 @@
       ansible.builtin.include_role:
         name: checks
         tasks_from: execute_check
+      vars:
+        checks_databases: "{{ all_databases }}"
+        checks_database_mode: "{{ database_mode }}"
+        checks_database_host: "{{ database_management_host }}"
+        checks_database_port: "{{ database_port }}"
+        checks_postgresql_admin_password: "{{ postgresql_admin_password }}"
+        checks_requested_features: "{{ features }}"
+        checks_enabled_features: "{{ enabled_features }}"
+        checks_tuning: "{{ tuning }}"
+        checks_foreman_url: "{{ foreman_url }}"
+        checks_foreman_database_name: "{{ foreman_database_name }}"
+        checks_foreman_database_user: "{{ foreman_database_user }}"
+        checks_foreman_database_password: "{{ foreman_database_password }}"
       loop: "{{ health_checks_to_execute }}"
       when: >-
         (item != 'check_foreman_tasks' or not (health_skip_check_foreman_tasks_param | default(false) | bool))
