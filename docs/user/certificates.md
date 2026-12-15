@@ -394,11 +394,12 @@ In `src/playbooks/deploy/deploy.yaml`:
 
 #### Validation System
 
-The `certificate_checks` role uses `foreman-certificate-check` binary to validate:
+The `certificate_checks` role uses the `foreman-certificate-check` command to validate:
 - Certificate file existence and readability
 - PEM format validation
 - Private key and certificate pairing
 - Certificate chain integrity
+- Coverage of the server FQDN and every configured server alias
 - Key usage appropriate for the certificate's key algorithm: Key Encipherment for RSA, Digital Signature for EC and ML-DSA
 - No SHA-1 in the signature algorithm of any certificate in the CA bundle, whichever key type signed it
 
