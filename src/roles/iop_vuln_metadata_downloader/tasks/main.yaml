@@ -26,6 +26,7 @@
       Description=Vulnerability metadata downloader for IoP Vulnerability
       After=network-online.target iop-core-gateway.service
       Wants=network-online.target iop-core-gateway.service
+      PartOf=foreman.target
 
       [Service]
       Type=oneshot
@@ -76,3 +77,12 @@
     name: iop-vuln-metadata-download.path
     enabled: true
     state: started
+
+- name: Link vulnerability metadata download units into foreman.target
+  ansible.builtin.include_role:
+    name: systemd_target
+    tasks_from: link_units
+  vars:
+    systemd_target_link_units:
+      - iop-vuln-metadata-download.timer
+      - iop-vuln-metadata-download.path

@@ -1,0 +1,31 @@
+---
+# Make sure units that declare WantedBy=foreman.target are really linked into it.
+#
+# ansible.builtin.systemd only shells out to `systemctl enable` when
+# `systemctl is-enabled` disagrees with the requested state. A unit deployed
+# before it gained `WantedBy=foreman.target` still reports "enabled" on account
+# of its other install targets, so the module does nothing and the unit never
+# grows its foreman.target.wants symlink. It still stops with the target
+# (PartOf), but it is not brought back when the target starts again after a
+# backup, restore or upgrade, leaving the admin to enable it by hand.
+#
+# `systemctl enable` itself does reconcile the whole [Install] section and adds
+# only the missing symlinks, so calling it directly repairs those hosts.
+#
+# Callers pass systemd_target_link_units, a list of unit names. The unit files
+# must already be written and a daemon-reload must have happened.
+
+- name: Check whether units are linked into foreman.target
+  ansible.builtin.stat:
+    path: /etc/systemd/system/foreman.target.wants/{{ item }}
+  loop: "{{ systemd_target_link_units }}"
+  register: systemd_target_link_state
+
+- name: Link units into foreman.target  # noqa command-instead-of-module
+  ansible.builtin.command:
+    cmd: systemctl enable {{ item.item }}
+  loop: "{{ systemd_target_link_state.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not item.stat.exists
+  changed_when: true
