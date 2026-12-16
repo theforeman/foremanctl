@@ -57,6 +57,8 @@
       INVENTORY_SERVER_URL: "http://iop-core-host-inventory-api:8081/api/inventory/v1"
       ADVISOR_DB_SSL_MODE: "disable"
       PORT: "8000"
+      OPENAPI_SETTINGS_SERVERS: "/api/insights/v1"
+      ON_PREMISES_TAG_DESCRIPTION: "Supported endpoints"
     secrets:
       - 'iop-service-advisor-backend-database-username,type=env,target=ADVISOR_DB_USER'
       - 'iop-service-advisor-backend-database-password,type=env,target=ADVISOR_DB_PASSWORD'
