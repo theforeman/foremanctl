@@ -1,5 +1,6 @@
 preview = true
 line-length = 120
+extend-include = ["src/roles/certificate_checks/files/foreman-certificate-check"]
 
 [lint]
 select = [
