@@ -140,3 +140,19 @@ container_gateway:
   foreman_proxy:
     plugin_name: smart_proxy_container_gateway
 ```
+
+## Catalogs by deployment flavor
+
+Each file in `src/vars/flavors/` declares its defaults in `flavor_features`
+and its optional catalog in `flavor_available_features`. The latter controls
+what is advertised as available, not what is enabled or accepted by deployment.
+Enabled features and their dependencies remain visible (subject to the usual
+internal-feature setting). To advertise an optional feature from an overlay,
+add it to the relevant flavor files. The pre-deployment catalog is unfiltered.
+
+A successful deployment records its effective flavor as `deployment_flavor`
+in `parameters.yaml`. The `.installed` marker only indicates that deployment
+has completed. The saved deployment flavor is separate from the CLI `flavor`
+so commands such as `pull-images --flavor` cannot change the installed catalog.
+Existing installations without a saved deployment flavor keep the unfiltered
+catalog until their next successful deployment.

@@ -5,6 +5,27 @@
 - name: Post install message
   ansible.builtin.include_tasks: message.yaml
 
+- name: Check for existing deployment parameters
+  ansible.builtin.stat:
+    path: "{{ obsah_state_path }}/parameters.yaml"
+  delegate_to: localhost
+  become: false
+  register: post_install_parameters_file
+
+- name: Save the effective deployment flavor
+  vars:
+    post_install_parameter_path: "{{ obsah_state_path }}/parameters.yaml"
+    post_install_parameters: >-
+      {{ (lookup('ansible.builtin.file', post_install_parameter_path, rstrip=false)
+          | from_yaml | default({}, true)) if post_install_parameters_file.stat.exists else {} }}
+  ansible.builtin.copy:
+    dest: "{{ post_install_parameter_path }}"
+    content: "{{ post_install_parameters | combine({'deployment_flavor': flavor}) | to_nice_yaml }}"
+    mode: '0600'
+  delegate_to: localhost
+  become: false
+  no_log: true
+
 - name: Mark installation as complete
   ansible.builtin.copy:
     dest: "{{ post_install_done_flag }}"

@@ -107,7 +107,7 @@ def test_foremanctl_features(available_features):
 
     assert result.returncode == 0
 
-    for noise in ['PLAY [', 'TASK [', 'ok:', 'changed:', 'PLAY RECAP']:
+    for noise in ['PLAY [', 'TASK [', 'ok:', 'changed:', 'skipping:', 'PLAY RECAP']:
         assert noise not in result.stdout, f"Ansible output not suppressed: found '{noise}'"
 
     for feature in available_features:

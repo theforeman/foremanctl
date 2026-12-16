@@ -94,7 +94,7 @@ def available_foreman_plugins(_value):
     return compact_list(plugins)
 
 
-def list_all_features(enabled_features, only_enabled=False):
+def list_all_features(enabled_features, only_enabled=False, available_features=None):
     enabled_list = []
     available_list = []
     list_internal = os.environ.get('FOREMANCTL_FEATURES_LIST_INTERNAL', '') == 'true'
@@ -105,7 +105,7 @@ def list_all_features(enabled_features, only_enabled=False):
         description = meta.get('description', '')
         if has_feature(enabled_features, name):
             enabled_list.append((name, 'enabled', internal, description))
-        elif not only_enabled:
+        elif not only_enabled and (available_features is None or name in available_features):
             available_list.append((name, 'available', internal, description))
 
     if not list_internal:

@@ -10,6 +10,28 @@ flavor_features:
   - content/python
   - content/rpm
 
+# Optional features offered by the installed catalog; not enabled by default.
+flavor_available_features:
+  - ansible
+  - azure-rm
+  - bmc
+  - cloud-connector
+  - content/ostree
+  - dhcp
+  - dns
+  - dynflow
+  - foreman-proxy
+  - google
+  - hammer
+  - iop
+  - registration
+  - remote-execution
+  - rh-cloud
+  - templates
+  - tftp
+  - virt-who
+  - webhooks
+
 checks_to_execute:
   - check_features
   - check_hostname

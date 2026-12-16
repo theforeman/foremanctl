@@ -1,4 +1,7 @@
+from pathlib import Path
+
 import pytest
+import yaml
 from foremanctl import FEATURE_MAP
 from foremanctl import conflicting_features
 from foremanctl import foreman_plugins
@@ -98,6 +101,52 @@ def test_list_all_features_marks_dependency_as_enabled(monkeypatch):
     output = list_all_features(['test-parent'])
     child_line = next(line for line in output.splitlines() if line.startswith('test-child'))
     assert 'enabled' in child_line
+
+
+def test_list_all_features_keeps_full_catalog_before_deployment(monkeypatch):
+    monkeypatch.setitem(FEATURE_MAP, 'test-overlay', {})
+    output = list_all_features([])
+    assert 'test-overlay' in output
+    assert 'virt-who' in output
+    assert 'container-gateway' in output
+
+
+def test_list_all_features_keeps_enabled_features_and_dependencies(monkeypatch):
+    monkeypatch.setitem(FEATURE_MAP, 'test-source', {'dependencies': ['test-dependency']})
+    monkeypatch.setitem(FEATURE_MAP, 'test-dependency', {})
+    monkeypatch.setitem(FEATURE_MAP, 'test-optional', {})
+    monkeypatch.setitem(FEATURE_MAP, 'test-unlisted', {})
+
+    output = list_all_features(['test-source'], available_features=['test-optional'])
+    rows = {line.split()[0]: line.split()[1] for line in output.splitlines()[1:]}
+
+    assert {key: value for key, value in rows.items() if key.startswith('test-')} == {
+        'test-source': 'enabled', 'test-dependency': 'enabled', 'test-optional': 'available',
+    }
+    assert 'test-optional' not in list_all_features(['test-source'], only_enabled=True,
+                                                    available_features=['test-optional'])
+    assert 'test-unlisted' not in list_all_features([], available_features=[])
+
+
+@pytest.mark.parametrize('flavor,is_server', [
+    ('capsule', False), ('foreman-proxy-content', False), ('katello', True), ('satellite', True),
+])
+def test_installed_catalog_follows_flavor_configuration(flavor, is_server, monkeypatch):
+    monkeypatch.setenv('FOREMANCTL_FEATURES_LIST_INTERNAL', 'true')
+    path = Path(__file__).resolve().parents[2] / 'src/vars/flavors' / f'{flavor}.yml'
+    config = yaml.safe_load(path.read_text())
+    defaults = config['flavor_features']
+    optional = config['flavor_available_features']
+    output = list_all_features(defaults, available_features=optional)
+    rows = {line.split()[0]: line.split()[1] for line in output.splitlines()[1:]}
+
+    assert set(defaults + optional) <= FEATURE_MAP.keys()
+    assert {feature for feature, state in rows.items() if state == 'available'} <= set(optional)
+    assert all(rows[feature] == 'enabled' for feature in defaults)
+    assert {'foreman', 'katello', 'virt-who', 'webhooks'}.issubset(rows) == is_server
+    assert ('container-gateway' in rows) != is_server
+    assert ('content/deb' in rows) == (flavor in ('katello', 'foreman-proxy-content'))
+    assert ('content/python' in rows) == (flavor in ('katello', 'foreman-proxy-content'))
 
 
 def test_foreman_plugins_deduplicates(monkeypatch):
