@@ -68,19 +68,15 @@ dynflow:
 Use `conflicts` to declare that two features are mutually exclusive and cannot both be enabled in the same deployment. Conflicts must be declared on both sides:
 
 ```yaml
-cloud-connector:
-  description: Cloud Connector for Red Hat Hybrid Cloud Console
-  dependencies:
-    - rh-cloud
+foreman:
+  description: Base Foreman Server
   conflicts:
-    - iop
+    - container-gateway
 
-iop:
-  description: iop services
-  dependencies:
-    - rh-cloud
+container-gateway:
+  description: Container registry gateway for smart proxy
   conflicts:
-    - cloud-connector
+    - foreman
 ```
 
 When a user tries to enable both conflicting features, the deploy will fail early with an error identifying the conflict.

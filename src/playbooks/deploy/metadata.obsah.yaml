@@ -22,9 +22,6 @@ variables:
       - warn
       - error
       - fatal
-  cloud_connector_http_proxy:
-    parameter: --cloud-connector-http-proxy
-    help: HTTP proxy URL for the cloud connector rhcd service.
 
 include:
   - _air_gapped
