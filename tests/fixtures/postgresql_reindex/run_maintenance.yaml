@@ -1,0 +1,21 @@
+---
+- name: Exercise the PostgreSQL bpchar workaround entry point
+  hosts: all
+  become: true
+  gather_facts: false
+  roles:
+    - role: postgresql_bpchar_reindex
+  tasks:
+    - name: Save the discovered plan on the controller
+      ansible.builtin.copy:
+        dest: "{{ test_plan_file }}"
+        content: "{{ postgresql_bpchar_reindex_plan | to_json }}"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+  post_tasks:
+    - name: Restore the application target after successful maintenance
+      ansible.builtin.include_role:
+        name: systemd_target
+      vars:
+        systemd_target_start: true

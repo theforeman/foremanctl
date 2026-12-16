@@ -63,9 +63,12 @@
   roles:
     - role: pre_install
     - role: systemd_target
+      vars:
+        systemd_target_start: false
     - role: certificates
     - role: foreman_core_network
     - role: postgresql
+    - role: postgresql_bpchar_reindex
     - role: valkey
     - role: candlepin
     - role: httpd
@@ -88,6 +91,9 @@
     - role: cloud_connector
       when:
         - enabled_features | has_feature('cloud-connector')
+    - role: systemd_target
+      vars:
+        systemd_target_start: true
   post_tasks:
     - name: Stop Foreman development service
       ansible.builtin.include_role:

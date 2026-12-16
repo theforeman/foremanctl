@@ -1,3 +1,5 @@
 ---
 checks_databases: []
+checks_database_names: "{{ checks_databases | map(attribute='database') | list }}"
+checks_database_indexes: true
 checks_to_execute: []

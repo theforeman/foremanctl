@@ -1,0 +1,9 @@
+---
+- name: Run database index integrity checks
+  ansible.builtin.include_role:
+    name: check_database_index
+  vars:
+    check_database_index_database: "{{ item }}"
+  loop: "{{ checks_database_names }}"
+  no_log: true
+  when: database_mode == 'internal'

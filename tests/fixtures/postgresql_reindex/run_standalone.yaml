@@ -1,0 +1,9 @@
+---
+- name: Exercise the bpchar workaround on a database-only host
+  hosts: all
+  become: true
+  gather_facts: false
+  roles:
+    - role: postgresql_bpchar_reindex
+      vars:
+        postgresql_bpchar_reindex_manage_services: false

@@ -7,6 +7,31 @@ SRC_DIR = os.path.abspath(os.path.join(TEST_DIR, '..', '..', 'src'))
 ROLES_DIR = os.path.join(SRC_DIR, 'roles')
 
 
+def test_application_callers_order_maintenance_and_restore_target():
+    root = os.path.dirname(SRC_DIR)
+    playbooks = [
+        os.path.join(SRC_DIR, 'playbooks', name, f'{name}.yaml') for name in ('deploy', 'deploy-proxy')
+    ] + [os.path.join(root, 'development', 'playbooks', 'deploy-dev', 'deploy-dev.yaml')]
+    for filename in playbooks:
+        with open(filename) as handle:
+            play = yaml.safe_load(handle)[0]
+        roles = play['roles']
+        names = [role['role'] for role in roles]
+        maintenance = names.index('postgresql_bpchar_reindex')
+        assert names.index('postgresql') < maintenance < names.index('valkey')
+        assert any(role['role'] == 'systemd_target' and role.get('vars', {}).get('systemd_target_start') is True
+                   for role in roles[maintenance + 1:])
+
+
+def test_production_preflight_still_receives_database_connection_inputs():
+    for name in ('deploy', 'deploy-proxy'):
+        with open(os.path.join(SRC_DIR, 'playbooks', name, f'{name}.yaml')) as handle:
+            play = yaml.safe_load(handle)[0]
+        check = next(role for role in play['roles'] if role['role'] == 'checks')
+        assert check['vars']['checks_databases'] == '{{ all_databases }}'
+        assert check['vars']['checks_database_indexes'] is False
+
+
 def ensure_role_has_feature_guards(check_role, features, tasks=None):
     """Ensure selected top-level tasks in role run only when all required features are present"""
     role_path = os.path.join(ROLES_DIR, check_role)

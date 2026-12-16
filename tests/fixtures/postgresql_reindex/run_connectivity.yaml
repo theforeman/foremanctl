@@ -1,0 +1,12 @@
+---
+- name: Exercise external connectivity checks with index checks deferred
+  hosts: all
+  become: true
+  gather_facts: false
+  module_defaults:
+    community.postgresql.postgresql_ping:
+      login_port: "{{ database_port }}"
+  tasks:
+    - name: Run the actual checks role
+      ansible.builtin.include_role:
+        name: checks

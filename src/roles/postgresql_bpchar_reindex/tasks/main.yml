@@ -1,0 +1,38 @@
+---
+# PostgreSQL 16.16 disabled bpchar B-tree deduplication. Repair retained
+# metapage flags before validation, including on existing-16.16 redeployments.
+- name: Repair indexes retained from before PostgreSQL 16.16
+  when: not ansible_check_mode
+  block:
+    - name: Discover retained bpchar indexes
+      ansible.builtin.import_tasks: discover.yml
+
+    # Quiescing applications is deployment policy, not a REINDEX requirement.
+    # Only a nonempty plan adds an outage. A failure leaves applications stopped;
+    # the caller starts its target after successful application deployment.
+    - name: Stop applications only when bpchar indexes need rebuilding
+      ansible.builtin.systemd:
+        name: foreman.target
+        state: stopped
+      when:
+        - postgresql_bpchar_reindex_manage_services
+        - postgresql_bpchar_reindex_plan | length > 0
+
+    - name: Start PostgreSQL for bpchar index maintenance
+      ansible.builtin.systemd:
+        name: "{{ postgresql_container_name | default('postgresql') }}"
+        state: started
+      when:
+        - postgresql_bpchar_reindex_manage_services
+        - postgresql_bpchar_reindex_plan | length > 0
+
+    - name: Rebuild retained bpchar indexes and record completion
+      ansible.builtin.import_tasks: rebuild.yml
+
+- name: Check database indexes after PostgreSQL bpchar maintenance
+  ansible.builtin.include_role:
+    name: checks
+    tasks_from: database_indexes.yml
+  vars:
+    checks_database_names: "{{ postgresql_databases | map(attribute='name') | list }}"
+  when: postgresql_bpchar_reindex_manage_services

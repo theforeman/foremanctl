@@ -1,0 +1,24 @@
+---
+- name: Rebuild the discovered bpchar indexes
+  community.postgresql.postgresql_query:
+    login_db: "{{ item.database }}"
+    login_host: "{{ database_management_host }}"
+    login_port: "{{ database_port }}"
+    login_user: postgres
+    login_password: "{{ postgresql_admin_password }}"
+    query: "{{ item.statements }}"
+    autocommit: true
+  loop: "{{ postgresql_bpchar_reindex_plan }}"
+  loop_control:
+    label: "{{ item.database }}"
+
+# An empty plan also completes maintenance, without stopping applications.
+# Failed discovery or REINDEX never reaches this marker.
+- name: Record successful bpchar index maintenance for the cluster
+  ansible.builtin.copy:
+    dest: "{{ postgresql_bpchar_reindex_marker }}"
+    content: "{{ postgresql_bpchar_reindex_server.query_result[0].cluster_identifier }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  when: postgresql_bpchar_reindex_needed
