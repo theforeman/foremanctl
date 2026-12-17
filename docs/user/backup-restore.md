@@ -324,7 +324,7 @@ The restore process performs the following steps:
 
 1. **Validation** - Verifies backup directory structure and required files
 2. **Service shutdown** - Stops all Foreman services cleanly
-3. **Database restore** - Drops and recreates databases from backup dumps
+3. **Database restore** - Drops and recreates internal databases and restores external databases in place
 4. **Pulp content restore** - Restores Pulp media files and encryption keys
 5. **State restore** - Restores OAuth keys, passwords, and configuration
 6. **Deployment** - Runs deploy roles to regenerate configuration and start services
@@ -481,7 +481,7 @@ If the restore fails, all services are automatically stopped and the system is l
 3. Re-run the restore command - it's safe to retry as the restore is idempotent
 4. If you need to abort the restore and return to normal operation, start services manually with: `systemctl start foreman.target`
 
-**Important:** Once a restore begins dropping databases, the previous data cannot be recovered. Always ensure you have a valid backup before starting a restore.
+**Important:** Once a restore overwrites existing data, the previous data cannot be recovered. Always ensure you have a valid backup before starting a restore.
 
 ## Post-Restore Verification
 
@@ -494,7 +494,7 @@ Access the Foreman UI at `https://<your-hostname>` and verify your data is at th
 ### Data Loss
 
 **The restore operation is DESTRUCTIVE:**
-- All current databases are dropped and recreated
+- Existing data in the restored databases is replaced
 - All Pulp content is replaced
 - All configuration is replaced
 - There is NO undo operation
@@ -525,7 +525,7 @@ Restoring on a different host:
 
 For external databases:
 - Ensure database server is accessible
-- Database credentials must match backup
+- Each database and its required extensions must already exist. Restore uses the application's configured database user and password to replace its tables.
 - Network connectivity is required throughout restore
 
 ### Pulp Content Size

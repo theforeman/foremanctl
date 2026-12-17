@@ -1,0 +1,27 @@
+---
+- name: Run external database operation for {{ item }}
+  vars:
+    restore_db: "{{ databases | selectattr('name', 'equalto', item) | first }}"
+    restore_dump: "{{ restore_backup_dir }}/{{ restore_backup_metadata.database_mapping[item] }}.dump"
+  block:
+    - name: Run database operation with the configured application credentials
+      ansible.builtin.script:
+        cmd: restore-external-db {{ restore_action }} {{ restore_dump | quote }} {{ item | quote }}
+      environment:
+        PGHOST: "{{ restore_db.host }}"
+        PGPORT: "{{ restore_db.port | string }}"
+        PGDATABASE: "{{ restore_db.database }}"
+        PGUSER: "{{ restore_db.user }}"
+        PGPASSWORD: "{{ restore_db.password }}"
+        PGSSLMODE: "{{ restore_db.ssl_mode | default(database_ssl_mode) }}"
+        PGSSLROOTCERT: "{{ restore_db.ssl_ca | default(database_ssl_ca, true) | default('', true) }}"
+      changed_when: restore_action == 'restore'
+      no_log: true
+  rescue:
+    - name: Identify the failed external database operation
+      ansible.builtin.fail:
+        msg: >-
+          External database {{ restore_action }} failed for {{ item }} ({{ restore_db.database }}
+          on {{ restore_db.host }}:{{ restore_db.port }} as {{ restore_db.user }}).
+          {{ 'Check the dump, credentials and required extensions.' if restore_action == 'check'
+             else 'Check the PostgreSQL server log for the SQL error.' }}

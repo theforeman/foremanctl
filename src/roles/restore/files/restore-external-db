@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+action=$1
+dump=$2
+component=$3
+toc=$(mktemp)
+trap 'rm -f "$toc" "$toc.schemas" "$toc.restore"' EXIT
+pg_restore --list "$dump" > "$toc"
+
+if [[ $action == check ]]; then
+    # A truncated archive can still have a readable table of contents.
+    pg_restore --file=/dev/null "$dump"
+    installed=$(psql -XAtw -c 'SELECT extname FROM pg_extension')
+    required_extensions() {
+        sed -nE 's/^[0-9]+; [0-9]+ [0-9]+ EXTENSION - (.+) $/\1/p' "$toc"
+        case "$component" in
+            iop_advisor|iop_inventory|iop_vulnerability) echo postgres_fdw ;;
+        esac
+    }
+    while IFS= read -r extension; do
+        if ! grep -Fxq -- "$extension" <<< "$installed"; then
+            echo "Missing PostgreSQL extension: $extension" >&2
+            exit 1
+        fi
+    done < <(required_extensions)
+    exit 0
+fi
+[[ $action == restore ]]
+
+# Keep existing schemas (including their grants) and DBA-provisioned extensions.
+# Compare whole TOC descriptions so a schema or role name may contain spaces.
+psql -XAtw -c "
+    SELECT 'SCHEMA - ' || nspname || ' ' || pg_get_userbyid(nspowner) FROM pg_namespace
+    UNION ALL
+    SELECT 'SCHEMA ' || quote_ident(nspname) FROM pg_namespace WHERE NOT pg_has_role(nspowner, 'USAGE')
+" > "$toc.schemas"
+awk '
+    NR == FNR { schemas[$0] = 1; next }
+    {
+        description = $0
+        sub(/^[0-9]+; [0-9]+ [0-9]+ /, "", description)
+        if (description in schemas || description ~ /^(EXTENSION - |(COMMENT|SECURITY LABEL) - EXTENSION )/) next
+        if (description ~ /^(COMMENT|SECURITY LABEL) - SCHEMA /) {
+            sub(/^(COMMENT|SECURITY LABEL) - /, "", description)
+            # Schema metadata uses a SQL-quoted identifier followed by the dump owner.
+            for (schema in schemas)
+                if (index(description, schema " ") == 1) next
+        }
+        print
+    }
+' "$toc.schemas" "$toc" > "$toc.restore"
+
+# Keep cleanup and replay in one transaction. A failed producer must never send COMMIT.
+{
+    cat <<'SQL'
+BEGIN;
+CREATE TEMP TABLE restore_original_tables ON COMMIT DROP AS
+  SELECT c.oid
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relkind IN ('r', 'p')
+    AND c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+    AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+    AND NOT EXISTS (
+      SELECT FROM pg_depend d
+      WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e'
+    );
+-- A table added since the backup can reference a table the archive will recreate.
+SELECT format('ALTER TABLE %s DROP CONSTRAINT %I', conrelid::regclass, conname)
+FROM pg_constraint
+WHERE contype = 'f' AND conparentid = 0
+  AND conrelid IN (SELECT oid FROM restore_original_tables)
+  AND confrelid IN (SELECT oid FROM restore_original_tables)
+\gexec
+SQL
+    pg_restore --file=- --use-list="$toc.restore" --clean --if-exists \
+        --no-owner --no-privileges "$dump" || exit 1
+    # Restored tables have new OIDs. Remove application tables created since the backup.
+    cat <<'SQL'
+SELECT 'DROP TABLE ' || string_agg(format('%I.%I', n.nspname, c.relname), ', ')
+FROM restore_original_tables t
+JOIN pg_class c ON c.oid = t.oid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE NOT c.relispartition
+HAVING count(*) > 0
+\gexec
+COMMIT;
+SQL
+} | psql -Xqw --set=ON_ERROR_STOP=1 --output=/dev/null
