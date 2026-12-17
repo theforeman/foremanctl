@@ -1,4 +1,7 @@
 ---
+- name: Resolve allowed Pulp content checksums
+  ansible.builtin.include_tasks: checksums.yaml
+
 - name: Deploy pulp image
   ansible.builtin.include_tasks: image.yaml
 
@@ -462,3 +465,20 @@
     oauth1_consumer_secret: "{{ pulp_foreman_oauth_consumer_secret }}"
     ca_path: "{{ pulp_foreman_ca_certificate }}"
   when: pulp_register_foreman_proxy
+
+- name: Persist allowed Pulp content checksums
+  delegate_to: localhost
+  become: false
+  block:
+    - name: Create Pulp checksum state directory
+      ansible.builtin.file:
+        path: "{{ pulp_allowed_content_checksums_file | dirname }}"
+        state: directory
+        mode: '0700'
+      when: not (pulp_allowed_content_checksums_file | dirname is directory)
+
+    - name: Save Pulp content checksums
+      ansible.builtin.copy:
+        dest: "{{ pulp_allowed_content_checksums_file }}"
+        content: "{{ {'pulp_allowed_content_checksums': pulp_allowed_content_checksums} | to_nice_yaml }}"
+        mode: '0600'

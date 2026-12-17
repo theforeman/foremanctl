@@ -1,7 +1,10 @@
 import json
+import os
 import time
+from pathlib import Path
 
 import pytest
+import yaml
 
 PULP_API_SOCKET = '/run/httpd.pulp-api.sock'
 PULP_CONTENT_SOCKET = '/run/httpd.pulp-content.sock'
@@ -122,6 +125,24 @@ def test_pulp_worker_target(server):
 def test_pulp_manager_check(server):
     result = server.run("podman exec -ti pulp-api pulpcore-manager check --deploy")
     assert result.succeeded
+
+
+@pytest.mark.parametrize("container", ["pulp-api", "pulp-content", "pulp-worker-1"])
+def test_pulp_allowed_content_checksums_settings(server, container):
+    state_dir = Path(os.environ.get('OBSAH_STATE', '.var/lib/foremanctl'))
+    saved = yaml.safe_load((state_dir / 'pulp-allowed-content-checksums.yaml').read_text())
+    optional_checksums = saved['pulp_allowed_content_checksums']
+    assert 'sha256' not in optional_checksums
+    expected = ['sha256', *optional_checksums]
+    py = (
+        'from django.conf import settings; import json; '
+        'print(json.dumps(list(settings.ALLOWED_CONTENT_CHECKSUMS)))'
+    )
+    result = server.run(f"podman exec {container} pulpcore-manager shell -c '{py}'")
+    assert result.succeeded, result.stderr
+    checksums = json.loads(result.stdout)
+    assert 'sha256' in checksums
+    assert sorted(checksums) == sorted(expected)
 
 
 def test_pulp_allowed_hosts_settings(server, server_fqdn, obsah_params):

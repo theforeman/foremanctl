@@ -2,3 +2,34 @@
 variables:
   pulp_worker_count:
     help: Number of Pulp workers. Defaults to 8 or the number of CPU cores, whichever is smaller.
+  pulp_allowed_content_checksums_add:
+    help: Allow a Pulp content checksum algorithm. Repeat this option to allow multiple algorithms.
+    parameter: --pulp-content-checksum-add
+    action: append_unique
+    choices:
+      - md5
+      - sha1
+      - sha224
+      - sha384
+      - sha512
+    persist: false
+  pulp_allowed_content_checksums_remove:
+    help: >-
+      Disallow a Pulp content checksum algorithm. Repeat this option to disallow multiple algorithms.
+      SHA256 is always enabled and cannot be removed.
+    parameter: --pulp-content-checksum-remove
+    action: append_unique
+    choices:
+      - md5
+      - sha1
+      - sha224
+      - sha384
+      - sha512
+    persist: false
+  pulp_allowed_content_checksums_reset:
+    help: >-
+      Restore foremanctl's default Pulp content checksum algorithms
+      (sha1, sha224, sha256, sha384, sha512).
+    parameter: --pulp-content-checksum-reset
+    action: store_true
+    persist: false

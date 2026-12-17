@@ -53,6 +53,9 @@ There are multiple use cases from the users perspective that dictate what parame
 | `--initial-location` | Name of an initial location | `--foreman-initial-location` |
 | `--foreman-puma-workers` | Number of workers for Puma | `--foreman-foreman-service-puma-workers` |
 | `--pulp-worker-count` | Number of pulp workers | `--foreman-proxy-content-pulpcore-worker-count` |
+| `--pulp-content-checksum-add` | Allow a Pulp content checksum algorithm. Repeat for multiple algorithms; see [Pulp content checksums](pulp.md#content-checksums). | `--foreman-proxy-content-pulpcore-allowed-content-checksums` |
+| `--pulp-content-checksum-remove` | Disallow a Pulp content checksum algorithm. Repeat for multiple algorithms; `sha256` cannot be removed. | |
+| `--pulp-content-checksum-reset` | Restore foremanctl's default Pulp content checksum algorithms. | |
 | `--tuning` | Sets the tuning profile | `--tuning` |
 | `--air-gapped` | Enables air-gapped deployment using preloaded container images. |
 | `--content-import-path` | Extra file path that Pulp can use for content imports | `--foreman-proxy-content-pulpcore-additional-import-paths` |
