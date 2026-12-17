@@ -23,3 +23,16 @@ def test_upgrade_tasks_executed(server, upgraded_environment):
     assert result.rc == 0
     assert "Upgrade Step" in result.stdout
     assert "Failed upgrade task" not in result.stdout
+
+
+def test_upgrade_indexing_service_succeeded(server, upgraded_environment):
+    # ActiveState distinguishes a completed oneshot (active via RemainAfterExit)
+    # from a unit that never existed, where ExecMainStatus still reads 0
+    result = server.run("systemctl show --property=ActiveState,ExecMainStatus foreman-upgrade-index.service")
+    assert result.rc == 0
+    assert "ActiveState=active" in result.stdout
+    assert "ExecMainStatus=0" in result.stdout
+
+
+def test_sync_plans_reenabled(server, upgraded_environment):
+    assert not server.file("/var/lib/foremanctl/sync-plans.yml").exists

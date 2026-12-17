@@ -31,6 +31,31 @@
         RemainAfterExit=yes
         TimeoutStartSec=30m
 
+# katello:import_container_manifest_labels is not a registered upgrade task,
+# so upgrade:run does not cover it; it needs Foreman and Pulp up, which the
+# wait above guarantees
+- name: Deploy Foreman container metadata indexing container
+  when: enabled_features | has_feature('katello')
+  containers.podman.podman_container:
+    name: foreman-upgrade-index
+    state: quadlet
+    image: foreman.image
+    sdnotify: false
+    network: "{{ foreman_networks }}"
+    hostname: "{{ ansible_facts['hostname'] }}.local"
+    command: foreman-rake katello:import_container_manifest_labels
+    volume:
+      - 'foreman-data-run:/var/run/foreman:rw,z,U'
+    env: "{{ foreman_env }}"
+    secrets: "{{ foreman_secrets }}"
+    quadlet_options:
+      - "HttpProxy=false"
+      - |
+        [Service]
+        Type=oneshot
+        RemainAfterExit=yes
+        TimeoutStartSec=30m
+
 - name: Run daemon reload to make Quadlet create the service files
   ansible.builtin.systemd:
     daemon_reload: true
@@ -39,3 +64,9 @@
   ansible.builtin.systemd:
     name: foreman-upgrade-run.service
     state: restarted
+
+- name: Index container manifest metadata
+  ansible.builtin.systemd:
+    name: foreman-upgrade-index.service
+    state: restarted
+  when: enabled_features | has_feature('katello')

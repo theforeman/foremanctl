@@ -1,3 +1,9 @@
 ---
 help: |
   Upgrade an existing deployment and run registered upgrade tasks
+
+variables:
+  wait_for_tasks:
+    help: Wait for running tasks to complete instead of failing immediately
+    action: store_true
+    persist: false

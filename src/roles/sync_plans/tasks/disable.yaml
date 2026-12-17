@@ -1,0 +1,100 @@
+---
+- name: Find organizations
+  theforeman.foreman.resource_info:
+    server_url: "https://{{ ansible_facts['fqdn'] }}"
+    oauth1_consumer_key: "{{ sync_plans_oauth_consumer_key }}"
+    oauth1_consumer_secret: "{{ sync_plans_oauth_consumer_secret }}"
+    ca_path: "{{ sync_plans_ca_certificate }}"
+    resource: organizations
+  register: sync_plans_organizations
+  changed_when: false
+  no_log: true
+
+# The sync plan API is organization scoped, so discovery iterates organizations
+- name: Find enabled sync plans
+  theforeman.foreman.resource_info:
+    server_url: "https://{{ ansible_facts['fqdn'] }}"
+    oauth1_consumer_key: "{{ sync_plans_oauth_consumer_key }}"
+    oauth1_consumer_secret: "{{ sync_plans_oauth_consumer_secret }}"
+    ca_path: "{{ sync_plans_ca_certificate }}"
+    resource: sync_plans
+    organization: "{{ item.name }}"
+    search: "enabled=true"
+    full_details: true
+  loop: "{{ sync_plans_organizations.resources | default([]) }}"
+  register: sync_plans_enabled_check
+  changed_when: false
+  no_log: true
+
+- name: Disable sync plans for the duration of the upgrade
+  vars:
+    sync_plans_enabled_found: >-
+      {{ sync_plans_enabled_check.results | default([])
+         | selectattr('resources', 'defined') | map(attribute='resources') | flatten }}
+  when: sync_plans_enabled_found | length > 0
+  block:
+    - name: Check for sync plans recorded by a previous interrupted run
+      ansible.builtin.stat:
+        path: "{{ sync_plans_state_file }}"
+      register: sync_plans_prior_state
+
+    - name: Read sync plans recorded by a previous interrupted run
+      ansible.builtin.slurp:
+        src: "{{ sync_plans_state_file }}"
+      register: sync_plans_prior_raw
+      when: sync_plans_prior_state.stat.exists
+      no_log: true
+
+    - name: Load sync plans recorded by a previous interrupted run
+      ansible.builtin.set_fact:
+        sync_plans_prior_recorded: >-
+          {{ (sync_plans_prior_raw.content | b64decode | from_yaml | default([], true))
+             if sync_plans_prior_state.stat.exists else [] }}
+      no_log: true
+
+    # The sync plan API only returns organization_id, so the organization
+    # name is taken from the discovery loop item instead
+    - name: Collect enabled sync plans
+      ansible.builtin.set_fact:
+        sync_plans_to_disable: >-
+          {{ sync_plans_to_disable | default([]) + [{
+               'id': item.1.id,
+               'name': item.1.name,
+               'organization': item.0.item.name,
+               'interval': item.1.interval,
+               'sync_date': item.1.sync_date,
+               'cron_expression': item.1.cron_expression | default('', true)
+             }] }}
+      loop: "{{ sync_plans_enabled_check.results | subelements('resources', skip_missing=True) }}"
+      no_log: true
+
+    # Written before any plan is disabled so an aborted upgrade can still
+    # re-enable everything on the next run; plans recorded by an interrupted
+    # run are kept, as they no longer show up as enabled
+    - name: Record enabled sync plans for re-enabling after the upgrade
+      ansible.builtin.copy:
+        content: >-
+          {{ (sync_plans_prior_recorded + (sync_plans_to_disable
+             | rejectattr('id', 'in', sync_plans_prior_recorded | map(attribute='id') | list)
+             | list)) | to_nice_yaml }}
+        dest: "{{ sync_plans_state_file }}"
+        owner: root
+        group: root
+        mode: '0600'
+
+    # Only plans that are enabled right now are touched; plans recorded by an
+    # interrupted run that the user has deleted since must not be recreated
+    - name: Disable sync plans
+      theforeman.foreman.sync_plan:
+        server_url: "https://{{ ansible_facts['fqdn'] }}"
+        oauth1_consumer_key: "{{ sync_plans_oauth_consumer_key }}"
+        oauth1_consumer_secret: "{{ sync_plans_oauth_consumer_secret }}"
+        ca_path: "{{ sync_plans_ca_certificate }}"
+        name: "{{ item.name }}"
+        organization: "{{ item.organization }}"
+        interval: "{{ item.interval }}"
+        cron_expression: "{{ item.cron_expression if item.interval == 'custom cron' else omit }}"
+        sync_date: "{{ item.sync_date }}"
+        enabled: false
+      loop: "{{ sync_plans_to_disable }}"
+      no_log: true

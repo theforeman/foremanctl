@@ -24,8 +24,8 @@ All steps must be run as root user.
     - `dnf upgrade`
 7. Upgrade your Foreman environment:
     - `foremanctl upgrade`
-    - This command pulls the updated container images while services are still running (reducing the downtime window), stops the existing Foreman services (`foreman.target`), re-deploys your Foreman environment with the new images (running all upgrade jobs required by Foreman, its dependencies, and your configured plugins), waits for the Foreman API to be available, and then executes registered upgrade tasks via `foreman-rake upgrade:run`. Expect this to take longer than typical deploys.
-    - Parameters persisted from previous `foremanctl deploy` runs are reused automatically. Executed upgrade tasks are tracked in the database and skipped on subsequent runs, so re-running `foremanctl upgrade` is safe.
+    - This command disables sync plans for the duration of the upgrade and verifies no Foreman or Pulp tasks are running (failing immediately unless `--wait-for-tasks` is passed, which waits for them to complete instead). It then pulls the updated container images while services are still running (reducing the downtime window), stops the existing Foreman services (`foreman.target`), re-deploys your Foreman environment with the new images (running all upgrade jobs required by Foreman, its dependencies, and your configured plugins), waits for the Foreman API to be available, and executes registered upgrade tasks via `foreman-rake upgrade:run`. Finally it indexes container manifest metadata (`foreman-rake katello:import_container_manifest_labels`) and re-enables the sync plans it disabled. Expect this to take longer than typical deploys.
+    - Parameters persisted from previous `foremanctl deploy` runs are reused automatically. Executed upgrade tasks are tracked in the database and skipped on subsequent runs, so re-running `foremanctl upgrade` is safe. If an upgrade is interrupted, sync plans disabled by it are re-enabled by the next successful `foremanctl upgrade` run.
 
 ## Upgrading foremanctl from disconnected RPM install
 
@@ -65,4 +65,4 @@ All steps must be run as root user.
     - `dnf upgrade`
 12. Upgrade your Foreman environment:
     - `foremanctl upgrade`
-    - This command stops the existing Foreman services (`foreman.target`), re-deploys your Foreman environment with the staged images, waits for the Foreman API to be available, and then executes registered upgrade tasks via `foreman-rake upgrade:run`. In air-gapped mode the image pull step is skipped; the images staged in step 10 are used.
+    - This command disables sync plans for the duration of the upgrade, verifies no Foreman or Pulp tasks are running (failing immediately unless `--wait-for-tasks` is passed, which waits for them to complete instead), stops the existing Foreman services (`foreman.target`), re-deploys your Foreman environment with the staged images, waits for the Foreman API to be available, and then executes registered upgrade tasks via `foreman-rake upgrade:run`, indexes container manifest metadata, and re-enables the sync plans it disabled. In air-gapped mode the image pull step is skipped; the images staged in step 10 are used.
