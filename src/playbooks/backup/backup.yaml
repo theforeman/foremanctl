@@ -1,6 +1,6 @@
 ---
 - name: Backup databases and configuration
-  hosts: "{{ target_host | default('quadlet') }}"
+  hosts: "{{ lookup('env', 'FOREMANCTL_TARGET_HOST', default='quadlet') }}"
   become: true
   gather_facts: true
   vars:
