@@ -1,0 +1,127 @@
+---
+- name: Create a temporary directory for this Pulp archive attempt
+  ansible.builtin.tempfile:
+    path: "{{ backup_dir_full }}"
+    prefix: .pulp-
+    state: directory
+  register: backup_pulp_tempdir
+  when: backup_pulp_attempt == 1 or backup_pulp_source_changed
+
+- name: Back up Pulp content in the temporary directory
+  when: backup_pulp_tempdir is not skipped
+  vars:
+    backup_pulp_split: "{{ tar_volume_size | default('') | length > 0 }}"
+    backup_pulp_tar_result: "{{ backup_pulp_split_tar if backup_pulp_split else backup_pulp_single_tar }}"
+    backup_pulp_staged_archive: "{{ backup_pulp_tempdir.path }}/pulp-content.tar.gz"
+    backup_pulp_staged_snapshot: "{{ backup_pulp_tempdir.path }}/pulp.snar"
+  block:
+    - name: Wait before retrying the Pulp archive
+      ansible.builtin.wait_for:
+        timeout: "{{ backup_pulp_consistency_retry_delay }}"
+      when: backup_pulp_attempt > 1
+
+    - name: Copy the starting Pulp snapshot into this attempt
+      ansible.builtin.copy:
+        src: "{{ backup_dir_full }}/pulp.snar"
+        dest: "{{ backup_pulp_staged_snapshot }}"
+        remote_src: true
+        mode: preserve
+      when: backup_pulp_starting_snapshot.stat.exists
+
+    - name: Checksum Pulp modification times before archiving
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          find media database_fields.symmetric.key django_secret_key -ignore_readdir_race \
+            \( -path media/exports -o -path media/imports -o -path media/sync_imports \) -prune \
+            -o -printf '%T@\n' | sha1sum
+        executable: /bin/bash
+        chdir: "{{ backup_pulp_storage_path }}"
+      register: backup_pulp_checksum_before
+      changed_when: false
+      when: backup_online
+
+    # Tar maintains the .snar snapshot for the next incremental backup.
+    - name: Create a single Pulp content archive  # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: >-
+          tar --create --gzip --file={{ backup_pulp_staged_archive | quote }}
+          --listed-incremental={{ backup_pulp_staged_snapshot | quote }}
+          --exclude=media/exports --exclude=media/imports --exclude=media/sync_imports
+          media database_fields.symmetric.key django_secret_key
+        chdir: "{{ backup_pulp_storage_path }}"
+        expand_argument_vars: false
+      register: backup_pulp_single_tar
+      failed_when: backup_pulp_single_tar.rc not in ([0, 1] if backup_online else [0])
+      changed_when: true
+      when: not backup_pulp_split
+
+    - name: Stream Pulp content into archive volumes
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          # Reserve exit 1 for tar's changed-file status. Any split error is fatal.
+          tar --create --gzip --file=- --listed-incremental={{ backup_pulp_staged_snapshot | quote }} \
+            --exclude=media/exports --exclude=media/imports --exclude=media/sync_imports \
+            media database_fields.symmetric.key django_secret_key |
+            (split --bytes={{ tar_volume_size | quote }} --numeric-suffixes --suffix-length=6 \
+              - {{ (backup_pulp_staged_archive ~ '.part') | quote }} || exit 2)
+        executable: /bin/bash
+        chdir: "{{ backup_pulp_storage_path }}"
+      register: backup_pulp_split_tar
+      failed_when: backup_pulp_split_tar.rc not in ([0, 1] if backup_online else [0])
+      changed_when: true
+      when: backup_pulp_split
+
+    - name: Checksum Pulp modification times after archiving
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          find media database_fields.symmetric.key django_secret_key -ignore_readdir_race \
+            \( -path media/exports -o -path media/imports -o -path media/sync_imports \) -prune \
+            -o -printf '%T@\n' | sha1sum
+        executable: /bin/bash
+        chdir: "{{ backup_pulp_storage_path }}"
+      register: backup_pulp_checksum_after
+      changed_when: false
+      when:
+        - backup_online
+        - backup_pulp_tar_result.rc == 0
+
+    - name: Check whether Pulp content changed during this attempt
+      ansible.builtin.set_fact:
+        backup_pulp_source_changed: >-
+          {{ backup_online and (backup_pulp_tar_result.rc == 1 or
+             backup_pulp_checksum_before.stdout != backup_pulp_checksum_after.stdout) }}
+
+    - name: Fail if Pulp content changed on the last attempt
+      ansible.builtin.fail:
+        msg: "Pulp content changed while archiving on all {{ backup_pulp_attempts }} attempts."
+      when:
+        - backup_pulp_source_changed
+        - backup_pulp_attempt == backup_pulp_attempts | int
+
+    - name: Publish the stable Pulp archive and its snapshot
+      when: not backup_pulp_source_changed
+      block:
+        - name: Move the Pulp archive or its volumes into the backup directory
+          ansible.builtin.command:
+            cmd: >-
+              find . -maxdepth 1 -type f -name 'pulp-content.tar.gz*'
+              -exec mv -t {{ backup_dir_full | quote }} -- {} +
+            chdir: "{{ backup_pulp_tempdir.path }}"
+            expand_argument_vars: false
+          changed_when: true
+
+        - name: Move the updated Pulp snapshot into the backup directory
+          ansible.builtin.command:
+            cmd: mv -T -- pulp.snar {{ (backup_dir_full ~ '/pulp.snar') | quote }}
+            chdir: "{{ backup_pulp_tempdir.path }}"
+            expand_argument_vars: false
+          changed_when: true
+
+  always:
+    - name: Remove this attempt's temporary Pulp archive directory
+      ansible.builtin.file:
+        path: "{{ backup_pulp_tempdir.path }}"
+        state: absent
