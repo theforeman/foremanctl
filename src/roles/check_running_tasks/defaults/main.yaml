@@ -1,0 +1,3 @@
+---
+check_running_tasks_wait_retries: 60
+check_running_tasks_wait_delay: 10

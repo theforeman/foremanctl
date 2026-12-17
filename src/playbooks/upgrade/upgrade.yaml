@@ -1,0 +1,117 @@
+---
+- name: Pre-upgrade
+  hosts:
+    - quadlet
+  become: true
+  vars:
+    flavor: katello
+  vars_files:
+    - "../../vars/defaults.yml"
+    - "../../vars/flavors/{{ flavor }}.yml"
+    - "../../vars/certificates.yml"
+    - "../../vars/images.yml"
+    - "../../vars/tuning/{{ tuning }}.yml"
+    - "../../vars/database.yml"
+    - "../../vars/foreman.yml"
+    - "../../vars/logging.yml"
+    - "../../vars/base.yaml"
+  tasks:
+    - name: Check for an existing installation
+      ansible.builtin.stat:
+        path: /etc/systemd/system/foreman.target
+      register: upgrade_foreman_target
+
+    - name: Fail if no existing installation is present
+      ansible.builtin.fail:
+        msg: "No existing installation found. Run 'foremanctl deploy' first; 'foremanctl upgrade' only upgrades an existing deployment."
+      when: not upgrade_foreman_target.stat.exists
+
+    # Deployments made before the OAuth state directory was introduced keep
+    # the OAuth credentials in the state root; move them so the pre-upgrade
+    # API calls authenticate with the key the running Foreman was seeded
+    # with, instead of generating a new one the server does not know
+    - name: Create the OAuth state directory
+      ansible.builtin.file:
+        path: "{{ oauth_directory }}"
+        state: directory
+        mode: '0755'
+      delegate_to: localhost
+      become: false
+
+    - name: Move legacy OAuth credentials into the OAuth state directory
+      ansible.builtin.command:
+        cmd: mv -f "{{ obsah_state_path }}/{{ item }}" "{{ oauth_directory }}/{{ item }}"
+        removes: "{{ obsah_state_path }}/{{ item }}"
+      loop:
+        - foreman-oauth-consumer-key
+        - foreman-oauth-consumer-secret
+      changed_when: true
+      delegate_to: localhost
+      become: false
+
+    - name: Run pre-upgrade validation
+      block:
+        - name: Disable sync plans during the upgrade
+          ansible.builtin.include_role:
+            name: sync_plans
+            tasks_from: disable
+
+        - name: Check for running tasks
+          ansible.builtin.include_role:
+            name: check_running_tasks
+      rescue:
+        # An aborted pre-upgrade must not leave sync plans disabled; nothing
+        # has been stopped or changed yet at this point
+        - name: Re-enable sync plans after failed pre-upgrade validation
+          ansible.builtin.include_role:
+            name: sync_plans
+            tasks_from: enable
+
+        - name: Fail after pre-upgrade validation failed
+          ansible.builtin.fail:
+            msg: "Pre-upgrade validation failed, see the errors above. Sync plans disabled by this run were re-enabled."
+
+- name: Pull container images while services are running
+  import_playbook: ../pull-images/pull-images.yaml
+  when: not (air_gapped | default(false) | bool)
+
+- name: Stop services
+  hosts:
+    - quadlet
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Stop Foreman services before upgrade
+      ansible.builtin.systemd:
+        name: foreman.target
+        state: stopped
+
+- name: Run deployment
+  import_playbook: ../deploy/deploy.yaml
+
+- name: Post-upgrade
+  hosts:
+    - quadlet
+  become: true
+  vars:
+    flavor: katello
+  vars_files:
+    - "../../vars/defaults.yml"
+    - "../../vars/flavors/{{ flavor }}.yml"
+    - "../../vars/certificates.yml"
+    - "../../vars/images.yml"
+    - "../../vars/tuning/{{ tuning }}.yml"
+    - "../../vars/database.yml"
+    - "../../vars/foreman.yml"
+    - "../../vars/logging.yml"
+    - "../../vars/base.yaml"
+  tasks:
+    - name: Run registered upgrade tasks
+      ansible.builtin.include_role:
+        name: foreman
+        tasks_from: upgrade
+
+    - name: Re-enable sync plans
+      ansible.builtin.include_role:
+        name: sync_plans
+        tasks_from: enable

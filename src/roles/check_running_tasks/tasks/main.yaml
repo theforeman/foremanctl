@@ -1,0 +1,88 @@
+---
+- name: Check for running Foreman tasks
+  theforeman.foreman.resource_info:
+    server_url: "https://{{ ansible_facts['fqdn'] }}"
+    oauth1_consumer_key: "{{ check_running_tasks_oauth_consumer_key }}"
+    oauth1_consumer_secret: "{{ check_running_tasks_oauth_consumer_secret }}"
+    ca_path: "{{ check_running_tasks_ca_certificate }}"
+    resource: foreman_tasks
+    search: "state=running"
+  register: check_running_tasks_foreman_check
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: Set Foreman running tasks count
+  ansible.builtin.set_fact:
+    check_running_tasks_foreman_running: "{{ check_running_tasks_foreman_check.resources | default([]) | length }}"
+
+- name: Wait for Foreman tasks to complete (if --wait-for-tasks)
+  theforeman.foreman.wait_for_task:
+    server_url: "https://{{ ansible_facts['fqdn'] }}"
+    oauth1_consumer_key: "{{ check_running_tasks_oauth_consumer_key }}"
+    oauth1_consumer_secret: "{{ check_running_tasks_oauth_consumer_secret }}"
+    ca_path: "{{ check_running_tasks_ca_certificate }}"
+    task: "{{ item }}"
+    timeout: "{{ task_wait_timeout | default(3600) }}"
+  loop: "{{ check_running_tasks_foreman_check.resources | map(attribute='id') | list }}"
+  when:
+    - wait_for_tasks | default(false)
+    - check_running_tasks_foreman_running | int > 0
+  changed_when: false
+  no_log: true
+
+- name: Fail if Foreman tasks are running (without --wait-for-tasks)
+  ansible.builtin.fail:
+    msg: |
+      There are {{ check_running_tasks_foreman_running }} running Foreman task(s).
+      Please wait for these to complete or use --wait-for-tasks flag.
+  when:
+    - not (wait_for_tasks | default(false))
+    - check_running_tasks_foreman_running | int > 0
+
+- name: Check for running Pulp tasks
+  ansible.builtin.uri:
+    url: "https://{{ ansible_facts['fqdn'] }}/pulp/api/v3/tasks/?state__in=running,waiting"
+    method: GET
+    client_cert: "{{ check_running_tasks_client_certificate }}"
+    client_key: "{{ check_running_tasks_client_key }}"
+    ca_path: "{{ check_running_tasks_ca_certificate }}"
+    validate_certs: true
+    return_content: true
+  register: check_running_tasks_pulp_check
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+- name: Set Pulp running tasks count
+  ansible.builtin.set_fact:
+    check_running_tasks_pulp_running: "{{ check_running_tasks_pulp_check.json.count | default(0) | int }}"
+  when: check_running_tasks_pulp_check is succeeded
+
+- name: Wait for Pulp tasks to complete (if --wait-for-tasks)
+  ansible.builtin.uri:
+    url: "https://{{ ansible_facts['fqdn'] }}/pulp/api/v3/tasks/?state__in=running,waiting"
+    method: GET
+    client_cert: "{{ check_running_tasks_client_certificate }}"
+    client_key: "{{ check_running_tasks_client_key }}"
+    ca_path: "{{ check_running_tasks_ca_certificate }}"
+    validate_certs: true
+    return_content: true
+  register: check_running_tasks_pulp_wait
+  until: check_running_tasks_pulp_wait.json.count | default(0) == 0
+  retries: "{{ check_running_tasks_wait_retries }}"
+  delay: "{{ check_running_tasks_wait_delay }}"
+  when:
+    - wait_for_tasks | default(false)
+    - check_running_tasks_pulp_running | default(0) | int > 0
+  changed_when: false
+  no_log: true
+
+- name: Fail if Pulp tasks are running (without --wait-for-tasks)
+  ansible.builtin.fail:
+    msg: |
+      There are {{ check_running_tasks_pulp_running }} running Pulp task(s).
+      Please wait for these to complete or use --wait-for-tasks flag.
+  when:
+    - not wait_for_tasks | default(false)
+    - check_running_tasks_pulp_running | default(0) | int > 0

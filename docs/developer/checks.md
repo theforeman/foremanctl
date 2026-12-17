@@ -50,6 +50,11 @@ Please update this file as check usage evolves.
 - **Fail state**: Fails if the network backend is anything other than `netavark`.
 - **Rationale**: Foremanctl requires netavark as the Podman network backend. Using a different backend such as CNI can cause container networking failures. This is a documented installation prerequisite.
 
+### check_running_tasks
+- **Description**: Queries Foreman (via the API) and Pulp (via its tasks endpoint) for running tasks. With `--wait-for-tasks`, waits for them to complete instead of failing.
+- **Fail state**: Fails if any Foreman or Pulp tasks are running and `--wait-for-tasks` was not passed.
+- **Rationale**: Backups and upgrades must not run while tasks such as content syncs are in flight; interrupting them can lose work or capture inconsistent state. Used by the `foremanctl backup` and `foremanctl upgrade` preflights.
+
 ### check_services
 - **Description**: Reports the status of all non-recurring services in the foreman.target systemd dependency tree.
 - **Fail state**: Fails if any services are inactive.

@@ -1,0 +1,64 @@
+---
+- name: Check for recorded sync plans
+  ansible.builtin.stat:
+    path: "{{ sync_plans_state_file }}"
+  register: sync_plans_state_stat
+
+- name: Re-enable sync plans disabled before the upgrade
+  when: sync_plans_state_stat.stat.exists
+  block:
+    - name: Read recorded sync plans
+      ansible.builtin.slurp:
+        src: "{{ sync_plans_state_file }}"
+      register: sync_plans_state_raw
+      no_log: true
+
+    - name: Load recorded sync plans
+      ansible.builtin.set_fact:
+        sync_plans_recorded: "{{ sync_plans_state_raw.content | b64decode | from_yaml | default([], true) }}"
+      no_log: true
+
+    # The sync plan API is organization scoped; a failed lookup means the
+    # organization is gone, and with it its plans
+    - name: Find existing sync plans
+      theforeman.foreman.resource_info:
+        server_url: "https://{{ ansible_facts['fqdn'] }}"
+        oauth1_consumer_key: "{{ sync_plans_oauth_consumer_key }}"
+        oauth1_consumer_secret: "{{ sync_plans_oauth_consumer_secret }}"
+        ca_path: "{{ sync_plans_ca_certificate }}"
+        resource: sync_plans
+        organization: "{{ item }}"
+      loop: "{{ sync_plans_recorded | map(attribute='organization') | unique | list }}"
+      register: sync_plans_existing
+      failed_when: false
+      changed_when: false
+      no_log: true
+
+    # Only re-enable plans that still exist under their recorded name; the
+    # sync_plan module matches by name and organization and would otherwise
+    # recreate a plan that was deleted or renamed during the upgrade
+    - name: Re-enable sync plans
+      theforeman.foreman.sync_plan:
+        server_url: "https://{{ ansible_facts['fqdn'] }}"
+        oauth1_consumer_key: "{{ sync_plans_oauth_consumer_key }}"
+        oauth1_consumer_secret: "{{ sync_plans_oauth_consumer_secret }}"
+        ca_path: "{{ sync_plans_ca_certificate }}"
+        name: "{{ item.name }}"
+        organization: "{{ item.organization }}"
+        interval: "{{ item.interval }}"
+        cron_expression: "{{ item.cron_expression if item.interval == 'custom cron' else omit }}"
+        sync_date: "{{ item.sync_date }}"
+        enabled: true
+      loop: "{{ sync_plans_recorded }}"
+      when: >-
+        item.name in (sync_plans_existing.results | default([])
+          | selectattr('item', 'equalto', item.organization)
+          | selectattr('resources', 'defined')
+          | map(attribute='resources') | flatten
+          | map(attribute='name') | list)
+      no_log: true
+
+    - name: Remove sync plan state file
+      ansible.builtin.file:
+        path: "{{ sync_plans_state_file }}"
+        state: absent
