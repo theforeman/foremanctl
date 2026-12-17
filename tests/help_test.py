@@ -17,7 +17,7 @@ def test_non_persisted_commands_do_not_show_persisted_epilog(command):
    assert "(persisted)" not in result.stdout
 
 
-@pytest.mark.parametrize("command", ["checks", "deploy", "deploy-proxy", "health"])
+@pytest.mark.parametrize("command", ["checks", "deploy", "deploy-proxy", "health", "update"])
 def test_deploy_help_still_shows_persisted_epilog(command):
    result = subprocess.run(
        ["./foremanctl", command, "--help"],
