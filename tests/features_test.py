@@ -60,6 +60,25 @@ MIGRATION_FEATURES = {
     'valkey',
 }
 
+RESTORE_FEATURES = {
+    'candlepin',
+    'content/ansible',
+    'content/container',
+    'content/deb',
+    'content/python',
+    'content/rpm',
+    'dynflow',
+    'foreman',
+    'foreman-proxy',
+    'hammer',
+    'httpd',
+    'katello',
+    'pulp',
+    'remote-execution',
+    'tasks',
+    'valkey',
+}
+
 EXPECTED_FEATURES = {
     'default': DEFAULT_FEATURES,
     'default-iop': DEFAULT_FEATURES | {'iop', 'rh-cloud'},
