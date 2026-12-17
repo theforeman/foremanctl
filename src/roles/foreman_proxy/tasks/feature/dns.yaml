@@ -1,7 +1,8 @@
 ---
+# feature.yaml only treats the string 'false' as disabled, so pass strings, not booleans
 - name: Include tasks for {{ item }}
   ansible.builtin.include_tasks: feature.yaml
   vars:
-    feature_enabled: "{{ foreman_proxy_dns_provider_name == item }}"
+    feature_enabled: "{{ 'true' if foreman_proxy_dns_provider_name == item else 'false' }}"
     feature_name: "{{ item }}"
   loop: "{{ foreman_proxy_dns_provider_list }}"
