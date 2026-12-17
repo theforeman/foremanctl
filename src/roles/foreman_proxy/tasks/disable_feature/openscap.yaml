@@ -1,0 +1,6 @@
+---
+- name: Remove OpenSCAP mount when the plugin is disabled
+  ansible.builtin.file:
+    path: /etc/containers/systemd/foreman-proxy.container.d/openscap-volumes.conf
+    state: absent
+  notify: Restart Foreman Proxy

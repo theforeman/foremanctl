@@ -83,7 +83,7 @@ EXPECTED_FEATURES = {
         'tftp',
         'valkey',
     },
-    'satellite': (DEFAULT_FEATURES | {'rh-cloud', 'theme-satellite', 'virt-who'}) - {'content/python', 'content/deb', 'tftp'},
+    'satellite': (DEFAULT_FEATURES | {'openscap', 'rh-cloud', 'theme-satellite', 'virt-who'}) - {'content/python', 'content/deb', 'tftp'},
     'capsule': {
         'bmc',
         'container-gateway',
@@ -92,6 +92,7 @@ EXPECTED_FEATURES = {
         'content/rpm',
         'foreman-proxy',
         'httpd',
+        'openscap',
         'pulp',
         'registration',
         'templates',
@@ -106,6 +107,9 @@ def test_foremanctl_features(available_features):
     result = subprocess.run(command, capture_output=True, text=True)
 
     assert result.returncode == 0
+
+    listed_features = {line.split(maxsplit=1)[0] for line in result.stdout.splitlines()[1:] if line.strip()}
+    assert 'openscap' in listed_features
 
     for noise in ['PLAY [', 'TASK [', 'ok:', 'changed:', 'PLAY RECAP']:
         assert noise not in result.stdout, f"Ansible output not suppressed: found '{noise}'"

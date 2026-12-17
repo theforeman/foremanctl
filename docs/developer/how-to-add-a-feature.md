@@ -124,6 +124,8 @@ src/roles/foreman_proxy/tasks/feature/<plugin_name>.yaml
 
 The filename must exactly match `foreman_proxy.plugin_name` with `.yaml` extension. These tasks only run when the feature is enabled. If the file doesn't exist, nothing happens.
 
+For cleanup when a plugin is disabled, add an optional `src/roles/foreman_proxy/tasks/disable_feature/<plugin_name>.yaml` file. These tasks run on every deployment where the plugin is disabled, so they must also work when it was never enabled.
+
 For example, REX needs SSH keys generated and mounted into the container, see [`remote_execution_ssh.yaml`](../src/roles/foreman_proxy/tasks/feature/remote_execution_ssh.yaml).
 
 Configuration Tasks must notify `Restart Foreman Proxy` and `Refresh Foreman Proxy` handlers when making changes to configs or secrets.
