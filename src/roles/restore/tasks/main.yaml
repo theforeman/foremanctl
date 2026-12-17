@@ -22,22 +22,6 @@
       ansible.builtin.include_tasks:
         file: restore_pulp_content.yaml
 
-    - name: Restore OpenSCAP storage
-      when: "'openscap' in (restore_backup_metadata.backed_up_components | default([]))"
-      block:
-        - name: Ensure OpenSCAP storage exists before proxy deployment
-          ansible.builtin.file:
-            path: /var/lib/foreman-proxy/openscap
-            state: directory
-            mode: '0700'
-
-        - name: Restore OpenSCAP reports and spool  # noqa: command-instead-of-module
-          ansible.builtin.command:
-            cmd: >-
-              tar --extract --gzip --file="{{ restore_backup_dir }}/openscap.tar.gz"
-              --listed-incremental=/dev/null -C /var/lib/foreman-proxy/openscap
-          changed_when: true
-
     - name: Record successful restore timestamp
       ansible.builtin.copy:
         content: "{{ restore_backup_metadata.timestamp }}"

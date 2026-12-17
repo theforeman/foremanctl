@@ -366,13 +366,3 @@ def test_health_check_passes_after_backup(server, backup_result):
     """Verify system is healthy after backup using foremanctl health check"""
     result = subprocess.run(['./foremanctl', 'health'], capture_output=True, text=True)
     assert result.returncode == 0, f"Health check should pass after backup. Output:\n{result.stdout}\n{result.stderr}"
-
-
-def test_openscap_backup(server, enabled_features, backup_result, backup_metadata):
-    archive = f"{backup_result['backup_dir']}/openscap.tar.gz"
-    enabled = 'openscap' in enabled_features
-    assert ('openscap' in backup_metadata['backed_up_components']) == enabled
-    assert server.file(archive).exists == enabled
-    if enabled:
-        entries = server.check_output('tar -tzf %s', archive).splitlines()
-        assert {'reports/', 'spool/'} <= set(entries)

@@ -223,13 +223,6 @@
   failed_when: not restore_state_archive.stat.exists
   when: "'foremanctl_state' in restore_backup_metadata.backed_up_components | default(['foremanctl_state'])"
 
-- name: Verify OpenSCAP archive exists
-  ansible.builtin.stat:
-    path: "{{ restore_backup_dir }}/openscap.tar.gz"
-  register: restore_openscap_archive
-  failed_when: not restore_openscap_archive.stat.isreg | default(false)
-  when: "'openscap' in (restore_backup_metadata.backed_up_components | default([]))"
-
 - name: Validate Pulp content backup
   ansible.builtin.include_tasks:
     file: validate_pulp.yaml
