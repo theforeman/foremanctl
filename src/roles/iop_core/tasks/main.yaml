@@ -83,3 +83,7 @@
 - name: Deploy IOP Compliance Frontend
   ansible.builtin.include_role:
     name: iop_compliance_frontend
+
+- name: Manage IoP API documentation frontend
+  ansible.builtin.include_role:
+    name: iop_apidoc

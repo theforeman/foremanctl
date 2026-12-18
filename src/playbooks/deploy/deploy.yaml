@@ -53,6 +53,10 @@
       when:
         - "enabled_features | has_feature('iop')"
         - database_mode == 'internal'
+    - role: iop_apidoc
+      vars:
+        iop_apidoc_remove: true
+      when: not (enabled_features | has_feature('iop')) or database_mode != 'internal'
     - role: foreman_proxy
       when:
         - "enabled_features | has_feature('foreman-proxy')"

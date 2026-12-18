@@ -1,0 +1,28 @@
+---
+- name: Remove IoP API documentation Apache configuration
+  ansible.builtin.file:
+    path: /etc/httpd/conf.d/05-foreman-ssl.d/iop-apidoc.conf
+    state: absent
+  register: iop_apidoc_removed_config
+
+- name: Reload Apache after removing IoP API documentation configuration
+  ansible.builtin.systemd:
+    name: httpd.service
+    state: reloaded
+  when: iop_apidoc_removed_config.changed
+
+- name: Remove IoP API documentation deployment files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /var/www/iop/apidoc
+    - /etc/containers/systemd/iop-apidoc.image
+    - /etc/containers/systemd/iop-apidoc.image.d
+    - /etc/containers/systemd/iop-apidoc-assets-source.volume
+  register: iop_apidoc_removed_files
+
+- name: Reload systemd after removing IoP API documentation units
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: iop_apidoc_removed_files.changed
