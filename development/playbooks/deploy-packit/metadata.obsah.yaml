@@ -12,5 +12,4 @@ help: |
 
 include:
   - _packit
-  - path: ../../../src/playbooks/deploy/metadata.obsah.yaml
-    root: ../../../src/playbooks
+  - ../../../src/playbooks/deploy

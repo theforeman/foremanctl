@@ -11,5 +11,4 @@ help: |
 
 include:
   - _packit
-  - path: ../../../src/playbooks/deploy-proxy/metadata.obsah.yaml
-    root: ../../../src/playbooks
+  - ../../../src/playbooks/deploy-proxy
