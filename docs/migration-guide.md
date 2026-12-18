@@ -50,6 +50,10 @@ This shows:
 - Unmappable parameters that need manual review
 - Certificate state detected on the system
 
+The migration also inspects `/etc/foreman-installer/custom-hiera.yaml`.
+Entries starting with `pulp::`, `mongodb::`, `qpid::`, `apache::mod::passenger::` or `apache::mod::prefork::` are obsolete and ignored.
+If any other entries remain, the migration fails and lists their keys; they have no foremanctl equivalent and must be reviewed and removed manually.
+
 ### Apply Migration
 
 Perform the actual migration:
