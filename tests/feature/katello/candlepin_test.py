@@ -72,10 +72,45 @@ def test_candlepin_tomcat_logs_in_journal(server):
     assert 'org.apache.catalina' in journal
 
 
-def test_tls(server):
+def test_tls(server, certificates, obsah_params):
     result = server.run('podman inspect -f \'{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}\' candlepin')
 
+    assert result.succeeded, result.stderr
     candlepin_ip = result.stdout.strip()
+    algorithm = (obsah_params.get('certificates_algorithms') or ['RSA'])[0]
+
+    if algorithm == 'ML-DSA-87':
+        # Nmap 7.92 cannot negotiate ML-DSA authentication.
+        # These probes check the handshake and protocols, without cipher grading.
+        command = (
+            "timeout 15 openssl s_client -connect %s:23443 "
+            "-servername candlepin -verify_hostname candlepin "
+            "-CAfile %s -verify_return_error -brief "
+        )
+        ca_certificate = certificates['ca_certificate']
+        result = server.run(
+            command + "-tls1_3 </dev/null",
+            candlepin_ip, ca_certificate,
+        )
+        output = result.stdout + result.stderr
+        assert result.succeeded, output
+        assert "Protocol version: TLSv1.3" in output, output
+        assert "Signature type: mldsa87" in output, output
+        assert "Verification: OK" in output, output
+
+        # Permit older protocols in the client so that rejection must
+        # come from the server, rather than the client's security policy.
+        for protocol in ('tls1', 'tls1_1', 'tls1_2'):
+            result = server.run(
+                command
+                + f"-{protocol} -cipher 'ALL:@SECLEVEL=0' </dev/null",
+                candlepin_ip, ca_certificate,
+            )
+            output = result.stdout + result.stderr
+            assert result.failed, output
+            assert "alert protocol version" in output, output
+        return
+
     result = server.run(f'nmap -sT --script +ssl-enum-ciphers -p 23443 {candlepin_ip}')
     result = result.stdout
     assert "TLSv1.3" in result
