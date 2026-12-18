@@ -7,3 +7,4 @@ enable_list:
 exclude_paths:
   - .ansible/
   - .github/
+  - src/data/

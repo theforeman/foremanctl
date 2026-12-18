@@ -12,6 +12,12 @@ import migrate_answers
 from foremanctl import has_feature
 
 
+@pytest.fixture(autouse=True)
+def isolated_installer_defaults(tmp_path, monkeypatch):
+    """Don't pick up installer defaults installed on the test machine."""
+    monkeypatch.setattr(migrate_answers, 'INSTALLER_DEFAULTS_DIR', str(tmp_path / 'no-installer-defaults'))
+
+
 class TestParameterMapping:
     """Test the parameter mapping logic"""
 
@@ -350,6 +356,86 @@ class TestParameterMapping:
             'ansible',
             'remote-execution',
         }
+
+
+class TestInstallerDefaults:
+    """Test subtraction of scenario defaults before mapping"""
+
+    @pytest.fixture
+    def defaults_dir(self, tmp_path):
+        defaults = {
+            'foreman': {
+                'db_port': 5432,
+                'initial_admin_username': 'admin',
+            },
+            'foreman::plugin::tasks': True,
+            'foreman_proxy': {
+                'tftp': True,
+                'tftp_managed': True,
+            },
+            'katello': {
+                'enable_ostree': False,
+            },
+        }
+        (tmp_path / 'katello.yaml').write_text(yaml.safe_dump(defaults))
+        return tmp_path
+
+    def test_default_values_are_dropped(self, defaults_dir):
+        result = migrate_answers.apply_mappings({
+            'foreman': {
+                'db_port': 5432,
+                'initial_admin_username': 'superadmin',
+            },
+            'katello': {'enable_ostree': False},
+        }, defaults_dir=defaults_dir)
+
+        assert 'database_port' not in result['mapped']
+        assert result['mapped']['foreman_initial_admin_username'] == 'superadmin'
+        assert 'katello::enable_ostree' not in result['unmappable']
+
+    def test_changed_unmappable_values_are_reported(self, defaults_dir):
+        result = migrate_answers.apply_mappings({
+            'katello': {'enable_ostree': True},
+        }, defaults_dir=defaults_dir)
+
+        assert 'katello::enable_ostree' in result['unmappable']
+
+    def test_default_module_enablement_is_dropped(self, defaults_dir):
+        result = migrate_answers.apply_mappings({
+            'foreman::plugin::tasks': {},
+            'foreman::plugin::webhooks': {},
+        }, defaults_dir=defaults_dir)
+
+        assert result['mapped']['features'] == ['webhooks']
+
+    def test_disabling_default_module_is_kept(self, defaults_dir):
+        result = migrate_answers.apply_mappings({
+            'foreman::plugin::tasks': False,
+        }, defaults_dir=defaults_dir)
+
+        assert result['mapped']['features'] == []
+
+    def test_warnings_consider_default_values(self, defaults_dir):
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {'tftp': True, 'tftp_managed': True},
+        }, defaults_dir=defaults_dir)
+
+        assert any('tftp_managed' in warning for warning in result['warnings'])
+
+    def test_defaults_are_scenario_specific(self, defaults_dir):
+        result = migrate_answers.apply_mappings({
+            'foreman': {'db_port': 5432},
+        }, old_scenario='foreman', defaults_dir=defaults_dir)
+
+        assert result['mapped']['database_port'] == 5432
+
+    def test_load_installer_defaults_missing_file(self, tmp_path):
+        assert migrate_answers.load_installer_defaults('nonexistent', tmp_path) == {}
+
+    def test_load_installer_defaults_invalid_structure(self, tmp_path):
+        (tmp_path / 'katello.yaml').write_text('- foo\n')
+        with pytest.raises(ValueError, match='invalid structure'):
+            migrate_answers.load_installer_defaults('katello', tmp_path)
 
 
 class TestFileOperations:
