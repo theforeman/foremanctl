@@ -1,0 +1,54 @@
+---
+- name: Initialize image discovery and in-memory verification results
+  ansible.builtin.set_fact:
+    deploy_packit_discovery_components: {}
+    deploy_packit_prepared_ids: {}
+    deploy_packit_start_units: []
+
+- name: Select components to inspect
+  ansible.builtin.set_fact:
+    deploy_packit_discovery_components: >-
+      {{ deploy_packit_discovery_components | combine({item.key:
+         {'fallback': deploy_packit_component_images[item.key],
+          'image': deploy_packit_cli_base_image if deploy_packit_cli_base_image is defined
+                   and hostvars['localhost'].deploy_packit_request_component == item.key
+                   else hostvars['localhost'].deploy_packit_images[item.key]}}) }}
+  loop: "{{ hostvars['localhost'].deploy_packit_requests | dict2items }}"
+  when: item.value | length > 0 or hostvars['localhost'].deploy_packit_images[item.key] | length > 0
+
+- name: Discover effective Quadlet images and lifecycle prerequisites
+  become: true
+  packit_quadlet_info:
+    components: "{{ deploy_packit_discovery_components }}"
+    auth_file: "{{ images_registry_auth_file | default('/etc/foreman/registry-auth.json') }}"
+    include_lifecycle: "{{ deploy_packit_action != 'prepare' }}"
+  register: deploy_packit_discovery
+  changed_when: false
+
+- name: Save the remote image discovery result
+  ansible.builtin.set_fact:
+    deploy_packit_plan:
+      components: "{{ deploy_packit_discovery.components }}"
+      lifecycle: "{{ deploy_packit_discovery.lifecycle | default({'exists': false}) }}"
+
+- name: Require the existing deployment for application updates
+  ansible.builtin.assert:
+    that:
+      - deploy_packit_plan.lifecycle.exists
+      - >-
+        deploy_packit_deployment != 'server' or 'foreman' not in deploy_packit_plan.components or
+        deploy_packit_plan.lifecycle.migration_units.values() | reject | list | length == 0
+    fail_msg: --apply requires an existing deployment and its Foreman migration units when updating Foreman. Use --deploy for a fresh environment.
+  when: deploy_packit_action == 'apply'
+
+- name: Require an existing application unit for each selected component
+  ansible.builtin.assert:
+    that:
+      - item.key ~ '.service' in item.value.consumers | map(attribute='unit') | list
+    fail_msg: --apply requires existing Quadlet application units; use --deploy for a fresh environment.
+  loop: "{{ deploy_packit_plan.components | dict2items }}"
+  when: deploy_packit_action == 'apply'
+
+- name: Validate the proposed image bindings before preparation
+  ansible.builtin.include_tasks: preflight.yaml
+  when: deploy_packit_action != 'prepare'

@@ -1,5 +1,27 @@
 ---
-deploy_packit_base_image: "{{ foreman_container_image }}:{{ foreman_container_tag }}"
+deploy_packit_component: foreman
+deploy_packit_pull: false
+deploy_packit_show_next_step: true
+deploy_packit_quadlet_dir: /etc/containers/systemd
+deploy_packit_override: zz-foremanctl-packit.conf
+deploy_packit_marker: "# Managed by forge deploy-packit"
+deploy_packit_component_images:
+  foreman: "{{ foreman_container_image }}:{{ foreman_container_tag }}"
+  foreman-proxy: "{{ foreman_proxy_container_image }}:{{ foreman_proxy_container_tag }}"
+deploy_packit_component_bases:
+  foreman: "{{ deploy_packit_foreman_image | default(deploy_packit_component_images['foreman'], true) }}"
+  foreman-proxy: "{{ deploy_packit_proxy_image | default(deploy_packit_component_images['foreman-proxy'], true) }}"
+deploy_packit_base_image: >-
+  {{ deploy_packit_plan.components[deploy_packit_component].base
+     if deploy_packit_plan is defined else deploy_packit_cli_base_image | default(deploy_packit_component_bases[deploy_packit_component]) }}
 deploy_packit_repo_org: theforeman
-deploy_packit_repo_name: foreman
-deploy_packit_target_image: "{{ foreman_container_image }}:{{ foreman_container_tag }}"
+deploy_packit_repo_name: "{{ 'smart-proxy' if deploy_packit_component == 'foreman-proxy' else 'foreman' }}"
+deploy_packit_projects: []
+deploy_packit_target_image: >-
+  {{ deploy_packit_plan.components[deploy_packit_component].target
+     if deploy_packit_plan is defined else deploy_packit_component_images[deploy_packit_component] }}
+deploy_packit_registry_auth_file: >-
+  {{ deploy_packit_plan.components[deploy_packit_component].auth_file
+     if deploy_packit_plan is defined else images_registry_auth_file | default('/etc/foreman/registry-auth.json') }}
+deploy_packit_local_base: >-
+  {{ deploy_packit_plan.components[deploy_packit_component].local_base if deploy_packit_plan is defined else false }}

@@ -1,0 +1,41 @@
+---
+- name: Revalidate the proposal after preparation and before downtime
+  ansible.builtin.include_tasks: preflight.yaml
+  when: deploy_packit_action != 'prepare'
+
+- name: Confirm prepared image tags still identify this invocation's prepared images
+  become: true
+  ansible.builtin.command:
+    argv: [podman, image, inspect, --format, "{{ '{{.Id}}' }}", "{{ item.value.target }}"]
+  loop: "{{ deploy_packit_plan.components | dict2items }}"
+  register: deploy_packit_current_image
+  changed_when: false
+  failed_when: >-
+    deploy_packit_current_image.rc != 0 or
+    deploy_packit_current_image.stdout | trim | regex_replace('^sha256:', '') != deploy_packit_prepared_ids[item.key]
+  when: deploy_packit_action != 'prepare'
+
+- name: Quiesce the existing deployment only after successful preparation
+  ansible.builtin.include_tasks: quiesce.yaml
+  when: deploy_packit_plan.lifecycle.exists and deploy_packit_action != 'prepare'
+
+- name: Activate prepared images
+  ansible.builtin.include_tasks: activate.yaml
+  when: deploy_packit_action != 'prepare'
+
+- name: Check and apply Foreman migrations
+  ansible.builtin.include_tasks: migrate.yaml
+  when: deploy_packit_action == 'apply' and deploy_packit_deployment == 'server' and 'foreman' in deploy_packit_plan.components
+
+- name: Restart the existing deployment and verify readiness
+  ansible.builtin.include_tasks: restart.yaml
+  when: deploy_packit_action == 'apply'
+
+- name: Report that preparation alone does not activate digest-pinned test images
+  ansible.builtin.debug:
+    msg: >-
+      Images are prepared in the target's local Podman store. Use --apply to activate them
+      on an existing deployment and run required migrations, or --deploy for full deployment.
+      Digest-pinned references require an explicit activation action. Repeated runs accumulate changes;
+      use another disposable environment for an unrelated PR combination.
+  when: deploy_packit_action == 'prepare'

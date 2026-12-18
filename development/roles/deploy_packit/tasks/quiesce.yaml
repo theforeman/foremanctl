@@ -1,0 +1,31 @@
+---
+- name: Stop the target, services and activation units in one transaction  # noqa command-instead-of-module
+  become: true
+  ansible.builtin.command:
+    argv: >-
+      {{ ['systemctl', 'stop', 'foreman.target'] + deploy_packit_plan.lifecycle.activators
+         + deploy_packit_plan.lifecycle.services | map(attribute='unit') | list }}
+  register: deploy_packit_stop
+  changed_when: true
+  failed_when: false  # A stopped/failed unit is acceptable only after the checks below.
+
+- name: Wait for every associated service to stop
+  become: true
+  ansible.builtin.command:
+    argv: [systemctl, show, "{{ item.unit }}", --property=ActiveState, --value]
+  loop: "{{ deploy_packit_plan.lifecycle.services }}"
+  register: deploy_packit_service_state
+  changed_when: false
+  until: deploy_packit_service_state.stdout | trim in ['inactive', 'failed']
+  retries: 60
+  delay: 2
+
+- name: Wait until no associated container remains running
+  become: true
+  ansible.builtin.command:
+    argv: [podman, ps, --format, "{{ '{{.Names}}' }}"]
+  register: deploy_packit_running
+  changed_when: false
+  until: deploy_packit_running.stdout_lines | intersect(deploy_packit_plan.lifecycle.containers) | length == 0
+  retries: 60
+  delay: 2

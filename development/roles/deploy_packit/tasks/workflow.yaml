@@ -1,0 +1,21 @@
+---
+- name: Discover the images consumed by the existing deployment
+  ansible.builtin.import_tasks: discover.yaml
+
+- name: Prepare each component once with its selected image and PRs
+  ansible.builtin.include_tasks: main.yaml
+  vars:
+    deploy_packit_component: "{{ deploy_packit_request.key }}"
+    deploy_packit_projects: "{{ deploy_packit_request.value }}"
+    deploy_packit_pull: "{{ deploy_packit_deploy | default(false) | bool and not deploy_packit_plan.components[deploy_packit_request.key].existing }}"
+    deploy_packit_show_next_step: false
+  when: >-
+    deploy_packit_request.value | length > 0
+    or hostvars['localhost'].deploy_packit_images[deploy_packit_request.key] | length > 0
+  loop: "{{ hostvars['localhost'].deploy_packit_requests | dict2items }}"
+  loop_control:
+    loop_var: deploy_packit_request
+    label: "{{ deploy_packit_request.key }}"
+
+- name: Apply the requested image lifecycle operation
+  ansible.builtin.import_tasks: apply.yaml
