@@ -171,6 +171,8 @@ IGNORE_PARAMS = {'IGNORE'}
 
 LAST_SCENARIO_YAML = '/etc/foreman-installer/scenarios.d/last_scenario.yaml'
 
+INSTALLER_DEFAULTS_DIR = '/usr/share/foremanctl/src/data/installer-defaults'
+
 
 def load_scenario_data(scenario_file=LAST_SCENARIO_YAML):
     """Read scenario file and return the data"""
@@ -248,6 +250,54 @@ def validate_answer_file(data, file_path):
         )
 
 
+def load_installer_defaults(scenario, defaults_dir=None):
+    """
+    Load the default answers of a foreman-installer scenario.
+
+    Defaults are read from {defaults_dir}/{scenario}.yaml and use the same
+    structure as an answers file. Returns an empty dict when no defaults are
+    known for the scenario.
+    """
+    if defaults_dir is None:
+        defaults_dir = INSTALLER_DEFAULTS_DIR
+    if not scenario:
+        return {}
+
+    defaults_file = os.path.join(defaults_dir, f'{scenario}.yaml')
+    if not os.path.isfile(defaults_file):
+        return {}
+
+    with open(defaults_file, 'r') as f:
+        try:
+            data = yaml.safe_load(f)
+        except yaml.YAMLError as e:
+            raise ValueError(f"Invalid YAML in installer defaults file {defaults_file}: {e}")
+
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"Installer defaults file {defaults_file} has invalid structure. "
+            f"Expected a dictionary but got {type(data).__name__}"
+        )
+    return data
+
+
+def subtract_defaults(flat_config, flat_defaults):
+    """
+    Remove entries from a flattened config whose value equals the scenario default.
+
+    Both arguments are expected to be flattened via flatten_nested_dict, so that
+    module enablement is compared as well as individual parameters.
+    """
+    _missing = object()
+    return {
+        key: value
+        for key, value in flat_config.items()
+        if key != 'features' and flat_defaults.get(key, _missing) != value
+    }
+
+
 def flatten_nested_dict(nested_dict, parent_key=''):
     """
     Flatten nested dictionary structure from foreman-installer format.
@@ -277,9 +327,13 @@ def flatten_nested_dict(nested_dict, parent_key=''):
     return dict(items)
 
 
-def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
+def apply_mappings(old_config, old_tuning='default', old_scenario='katello', defaults_dir=None):
     """
     Transform old config to new format using mapping table.
+
+    Entries that still have the default value of the scenario (as found in
+    {defaults_dir}/{old_scenario}.yaml) are dropped before translation, so that
+    only settings the user actually changed are migrated.
 
     Returns:
         dict: {
@@ -288,12 +342,14 @@ def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
         }
     """
     flat_config = flatten_nested_dict(old_config)
+    flat_defaults = flatten_nested_dict(load_installer_defaults(old_scenario, defaults_dir))
+    changed_config = subtract_defaults(flat_config, flat_defaults)
 
     result = {}
     unmappable = []
     warnings = []
 
-    for old_key, old_value in flat_config.items():
+    for old_key, old_value in changed_config.items():
         if old_key in PARAMETER_MAP:
             mapping = PARAMETER_MAP[old_key]
 

@@ -50,6 +50,8 @@ This shows:
 - Unmappable parameters that need manual review
 - Certificate state detected on the system
 
+Answers that still have the default value of the installer scenario are not migrated, so only settings that were actually changed end up in the foremanctl configuration.
+
 ### Apply Migration
 
 Perform the actual migration:

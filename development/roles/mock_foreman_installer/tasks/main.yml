@@ -58,3 +58,15 @@
     state: link
     src: /etc/foreman-installer/scenarios.d/katello.yaml
     dest: /etc/foreman-installer/scenarios.d/last_scenario.yaml
+
+- name: Create installer defaults directory
+  ansible.builtin.file:
+    path: /usr/share/foremanctl/src/data/installer-defaults
+    state: directory
+    mode: '0755'
+
+- name: Place installer defaults
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../../src/data/installer-defaults/"
+    dest: /usr/share/foremanctl/src/data/installer-defaults/
+    mode: '0644'
