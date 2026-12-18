@@ -9,10 +9,6 @@ variables:
     type: AbsolutePath
     persist: false
 
-
-  target_host:
-    persist: false
-
   skip_pulp_content:
     help: Skip Pulp content directory backup
     action: store_true

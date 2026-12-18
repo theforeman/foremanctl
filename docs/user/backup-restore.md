@@ -2,6 +2,8 @@
 
 The `foremanctl backup` command creates an offline backup of your Foreman deployment, including databases, configuration, and optionally Pulp content.
 
+Run `foremanctl backup` on the Foreman host you want to back up.
+
 ## Overview
 
 The backup process performs the following steps:
@@ -317,6 +319,8 @@ The `foremanctl backup` command does **not** automatically delete old backups. Y
 # Restore
 
 The `foremanctl restore` command restores your Foreman deployment from an offline backup created with `foremanctl backup`.
+
+Run `foremanctl restore` on the Foreman host where you want to restore the backup.
 
 ## Overview
 

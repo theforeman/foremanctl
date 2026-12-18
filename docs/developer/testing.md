@@ -75,6 +75,9 @@ pytest -m "not slow"
 > [!NOTE]
 > Running `pytest` directly requires `.tmp/ssh-config` to exist. Run `./forge test` at least once to generate it.
 
+The backup and restore integration tests set `FOREMANCTL_TARGET_HOST` in the
+`foremanctl` subprocess environment to select the test VM.
+
 Pass options to match your deployment:
 
 ```bash
