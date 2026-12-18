@@ -352,6 +352,71 @@ class TestParameterMapping:
         }
 
 
+class TestCustomHiera:
+    """Test custom-hiera.yaml loading and analysis"""
+
+    @staticmethod
+    def write_hiera(tmp_path, content):
+        path = tmp_path / 'custom-hiera.yaml'
+        path.write_text(content)
+        return path
+
+    @pytest.mark.parametrize('content', ['', '---\n', '---\n# comment only\n', '{}\n'])
+    def test_empty_custom_hiera(self, tmp_path, content):
+        assert migrate_answers.load_custom_hiera(self.write_hiera(tmp_path, content)) == {}
+
+    def test_missing_custom_hiera(self):
+        assert migrate_answers.load_custom_hiera('/nonexistent/custom-hiera.yaml') == {}
+
+    def test_custom_hiera_ignored_prefixes_purged(self, tmp_path):
+        path = self.write_hiera(tmp_path, yaml.safe_dump({
+            'pulp::manage_httpd': False,
+            'mongodb::server::storage_engine': 'wiredTiger',
+            'qpid::router::config': {},
+            'apache::mod::passenger::passenger_max_pool_size': 12,
+            'apache::mod::prefork::serverlimit': 512,
+        }))
+
+        assert migrate_answers.load_custom_hiera(path) == {}
+
+    def test_custom_hiera_remaining_keys_returned(self, tmp_path):
+        path = self.write_hiera(tmp_path, yaml.safe_dump({
+            'pulp::manage_httpd': False,
+            'apache::mod::prefork::serverlimit': 512,
+            'apache::mod::status::requires': 'all granted',
+            'postgresql::server::config_entries': {'max_connections': 1000},
+        }))
+
+        assert set(migrate_answers.load_custom_hiera(path)) == {
+            'apache::mod::status::requires',
+            'postgresql::server::config_entries',
+        }
+
+    def test_custom_hiera_invalid_structure(self, tmp_path):
+        with pytest.raises(ValueError, match='invalid structure'):
+            migrate_answers.load_custom_hiera(self.write_hiera(tmp_path, '- foo\n'))
+
+    def test_custom_hiera_invalid_yaml(self, tmp_path):
+        with pytest.raises(ValueError, match='Invalid YAML'):
+            migrate_answers.load_custom_hiera(self.write_hiera(tmp_path, 'invalid: yaml: content: ['))
+
+    @pytest.mark.parametrize('custom_hiera', [None, {}])
+    def test_apply_mappings_no_errors_without_custom_hiera(self, custom_hiera):
+        result = migrate_answers.apply_mappings({}, custom_hiera=custom_hiera)
+
+        assert result['errors'] == []
+
+    def test_apply_mappings_reports_custom_hiera_keys(self):
+        result = migrate_answers.apply_mappings({}, custom_hiera={
+            'apache::mod::status::requires': 'all granted',
+            'postgresql::server::config_entries': {'max_connections': 1000},
+        })
+
+        assert len(result['errors']) == 1
+        assert 'apache::mod::status::requires' in result['errors'][0]
+        assert 'postgresql::server::config_entries' in result['errors'][0]
+
+
 class TestFileOperations:
     """Test file loading and writing"""
 

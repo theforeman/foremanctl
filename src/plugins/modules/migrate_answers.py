@@ -171,6 +171,17 @@ IGNORE_PARAMS = {'IGNORE'}
 
 LAST_SCENARIO_YAML = '/etc/foreman-installer/scenarios.d/last_scenario.yaml'
 
+CUSTOM_HIERA_YAML = '/etc/foreman-installer/custom-hiera.yaml'
+
+# custom-hiera.yaml entries with these prefixes are obsolete and can be safely dropped
+CUSTOM_HIERA_IGNORED_PREFIXES = (
+    'pulp::',
+    'mongodb::',
+    'qpid::',
+    'apache::mod::passenger::',
+    'apache::mod::prefork::',
+)
+
 
 def load_scenario_data(scenario_file=LAST_SCENARIO_YAML):
     """Read scenario file and return the data"""
@@ -221,6 +232,38 @@ def load_answer_file(file_path):
             return data
         except yaml.YAMLError as e:
             raise ValueError(f"Invalid YAML in answer file: {e}")
+
+
+def load_custom_hiera(file_path=CUSTOM_HIERA_YAML):
+    """
+    Load the custom hiera file and return the entries that cannot be migrated.
+
+    A missing file or empty content (None or {}) results in an empty dict.
+    Entries whose keys start with one of CUSTOM_HIERA_IGNORED_PREFIXES are
+    purged; whatever remains needs manual review.
+    """
+    try:
+        with open(file_path, 'r') as f:
+            try:
+                custom_hiera = yaml.safe_load(f)
+            except yaml.YAMLError as e:
+                raise ValueError(f"Invalid YAML in custom hiera file {file_path}: {e}")
+    except FileNotFoundError:
+        return {}
+
+    if custom_hiera is None:
+        return {}
+
+    if not isinstance(custom_hiera, dict):
+        raise ValueError(
+            f"Custom hiera file {file_path} has invalid structure. "
+            f"Expected a dictionary but got {type(custom_hiera).__name__}"
+        )
+
+    return {
+        key: value for key, value in custom_hiera.items()
+        if not str(key).startswith(CUSTOM_HIERA_IGNORED_PREFIXES)
+    }
 
 
 def validate_answer_file(data, file_path):
@@ -277,14 +320,19 @@ def flatten_nested_dict(nested_dict, parent_key=''):
     return dict(items)
 
 
-def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
+def apply_mappings(old_config, old_tuning='default', old_scenario='katello', custom_hiera=None):
     """
     Transform old config to new format using mapping table.
+
+    custom_hiera is expected to be the already filtered result of
+    load_custom_hiera(); any remaining entries are reported as errors.
 
     Returns:
         dict: {
             'mapped': {new_param: value},
-            'unmappable': [old_param_name, ...]
+            'unmappable': [old_param_name, ...],
+            'warnings': [message, ...],
+            'errors': [message, ...]
         }
     """
     flat_config = flatten_nested_dict(old_config)
@@ -292,6 +340,13 @@ def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
     result = {}
     unmappable = []
     warnings = []
+    errors = []
+
+    if custom_hiera:
+        errors.append(
+            f"{CUSTOM_HIERA_YAML} contains entries that cannot be migrated: "
+            f"{', '.join(str(key) for key in custom_hiera)}"
+        )
 
     for old_key, old_value in flat_config.items():
         if old_key in PARAMETER_MAP:
@@ -354,6 +409,7 @@ def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
         'mapped': result,
         'unmappable': unmappable,
         'warnings': warnings,
+        'errors': errors,
     }
 
 
@@ -368,6 +424,7 @@ def run_module():
         unmappable_count=0,
         unmappable=[],
         warnings=[],
+        errors=[],
         mapped={},
     )
 
@@ -388,13 +445,19 @@ def run_module():
 
         old_scenario = resolve_flavor_from_scenario()
 
-        migration_result = apply_mappings(old_config, old_tuning, old_scenario)
+        custom_hiera = load_custom_hiera()
+
+        migration_result = apply_mappings(old_config, old_tuning, old_scenario, custom_hiera)
 
         result['mapped_count'] = len(migration_result['mapped'])
         result['unmappable_count'] = len(migration_result['unmappable'])
         result['unmappable'] = migration_result['unmappable']
         result['warnings'] = migration_result['warnings']
         result['mapped'] = migration_result['mapped']
+        result['errors'] = migration_result['errors']
+
+        if migration_result['errors']:
+            module.fail_json(msg=' '.join(migration_result['errors']), **result)
 
         if migration_result['unmappable']:
             for param in migration_result['unmappable']:
