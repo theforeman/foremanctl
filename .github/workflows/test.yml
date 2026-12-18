@@ -195,6 +195,20 @@ jobs:
             --add-feature dns \
             --dns-provider nsupdate --dns-server 127.0.0.1 --dns-nsupdate-keyfile $(pwd)/.var/lib/foremanctl/rndc.key \
             ${{ matrix.iop == 'enabled' && '--add-feature iop' || '' }}
+      - name: Work around Podman ML-DSA regression
+        if: matrix.certificate_algorithm == 'ML-DSA-87'
+        run: |
+          # Temporary workaround: https://redhat.atlassian.net/browse/RHEL-333206
+          # Podman 6.2.0-1 predates the Go 1.27.4 regression and needs libsubid.so.4.
+          vagrant ssh quadlet -c 'sudo bash -se' <<'EOF'
+          podman version
+
+          dnf downgrade -y --setopt=localpkg_gpgcheck=1 \
+            https://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/podman-6.2.0-1.el10.x86_64.rpm \
+            https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/shadow-utils-subid-4.15.0-13.el10.x86_64.rpm
+
+          podman version
+          EOF
       - name: Run tests
         run: |
           ./forge test --pytest-args="--featureset=${{ matrix.box == 'centos/stream10' && matrix.database == 'internal' && (matrix.iop == 'enabled' && 'default-kea-iop' || 'default-kea') || (matrix.iop == 'enabled' && 'default-iop' || 'default') }}"
@@ -559,6 +573,20 @@ jobs:
             --tftp-pxelinux \
             --tftp-grub2 \
             --tftp-force-refresh
+      - name: Work around Podman ML-DSA regression
+        if: matrix.certificate_algorithm == 'ML-DSA-87'
+        run: |
+          # Temporary workaround: https://redhat.atlassian.net/browse/RHEL-333206
+          # Podman 6.2.0-1 predates the Go 1.27.4 regression and needs libsubid.so.4.
+          vagrant ssh proxy -c 'sudo bash -se' <<'EOF'
+          podman version
+
+          dnf downgrade -y --setopt=localpkg_gpgcheck=1 \
+            https://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/podman-6.2.0-1.el10.x86_64.rpm \
+            https://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/shadow-utils-subid-4.15.0-13.el10.x86_64.rpm
+
+          podman version
+          EOF
       - name: Run tests
         run: |
           ./forge test --pytest-args="--server-hostname=proxy --featureset=proxy"
