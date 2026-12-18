@@ -1,0 +1,12 @@
+---
+- name: Deploy IoP API documentation
+  ansible.builtin.include_tasks:
+    file: deploy.yaml
+  when:
+    - not (iop_apidoc_remove | default(false) | bool)
+    - iop_apidoc_image | default('') | length > 0
+
+- name: Remove IoP API documentation
+  ansible.builtin.include_tasks:
+    file: remove.yaml
+  when: (iop_apidoc_remove | default(false) | bool) or (iop_apidoc_image | default('') | length == 0)

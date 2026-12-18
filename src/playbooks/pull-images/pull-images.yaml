@@ -71,6 +71,14 @@
         - iop_compliance_frontend
       when: enabled_features | has_feature('iop')
 
+    - name: Register IoP API documentation image for pre-pull
+      ansible.builtin.include_role:
+        name: iop_apidoc
+        tasks_from: image.yaml
+      when:
+        - enabled_features | has_feature('iop')
+        - iop_apidoc_image | default('') | length > 0
+
     - name: Pull images
       ansible.builtin.include_role:
         name: images

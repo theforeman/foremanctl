@@ -1,0 +1,72 @@
+---
+- name: Deploy iop-apidoc image
+  ansible.builtin.include_tasks: image.yaml
+
+- name: Run daemon reload for image unit
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Pull IoP API documentation image via quadlet unit
+  ansible.builtin.systemd:
+    name: iop-apidoc-image.service
+    state: started
+
+- name: Ensure parent assets directory exists
+  ansible.builtin.file:
+    path: /var/www/iop
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Remove stale documentation assets
+  ansible.builtin.file:
+    path: /var/www/iop/apidoc
+    state: absent
+
+- name: Ensure assets directory exists
+  ansible.builtin.file:
+    path: "/var/www/iop/apidoc"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Extract API documentation assets from effective image volume
+  ansible.builtin.include_role:
+    name: iop_frontend_extraction
+  vars:
+    iop_frontend_extraction_image_unit: iop-apidoc
+    iop_frontend_extraction_source_volume: iop-apidoc-assets-source
+    iop_frontend_extraction_source_path: "/srv/dist/."
+    iop_frontend_extraction_assets_path: "/var/www/iop/apidoc"
+
+- name: Set ownership of API documentation assets
+  ansible.builtin.file:
+    path: "/var/www/iop/apidoc"
+    owner: root
+    group: root
+    mode: "a=rX,u+w"
+    recurse: true
+
+- name: Ensure Apache SSL config directory exists
+  ansible.builtin.file:
+    path: /etc/httpd/conf.d/05-foreman-ssl.d
+    state: directory
+    mode: '0755'
+
+- name: Configure Apache for IoP API documentation
+  ansible.builtin.copy:
+    dest: /etc/httpd/conf.d/05-foreman-ssl.d/iop-apidoc.conf
+    mode: '0644'
+    content: |
+      ProxyPassMatch "^/apidoc/iop(?:/|$)" !
+      AliasMatch "^/apidoc/iop/?$" "/var/www/iop/apidoc/index.html"
+      Alias /apidoc/iop/ /var/www/iop/apidoc/
+      <Directory "/var/www/iop/apidoc">
+        Options None
+        AllowOverride None
+        Require all granted
+        Header set Cache-Control "no-cache"
+      </Directory>
+  notify: "httpd : Restart httpd"
