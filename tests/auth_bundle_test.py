@@ -56,6 +56,22 @@ def generate_bundle(server, certificate_source, generate_custom_proxy_certs):
 
     result = subprocess.run(command, capture_output=True, text=True)
     assert result.returncode == 0, f'auth-bundle failed: {result.stdout}\n{result.stderr}'
+    return result
+
+
+def test_auth_bundle_reports_proxy_deployment_commands(generate_bundle, server_fqdn):
+    source_path = f'/var/lib/foremanctl/certs/bundles/{HOSTNAME}.tar.gz'
+    target_path = f'/root/{HOSTNAME}.tar.gz'
+
+    lines = [line.strip() for line in generate_bundle.stdout.splitlines()]
+    assert f'scp {source_path} root@{HOSTNAME}:{target_path}' in lines
+    expected_command = [
+        'foremanctl deploy-proxy \\',
+        f'--auth-bundle {target_path} \\',
+        f'--foreman-fqdn {server_fqdn}',
+    ]
+    assert any(lines[index:index + len(expected_command)] == expected_command for index in range(len(lines)))
+    assert 'If the target requires a non-default flavor, add the appropriate --flavor option.' in lines
 
 
 @pytest.fixture(scope="module")
