@@ -304,6 +304,182 @@ class TestParameterMapping:
         assert set(result['mapped']['features']) == {'tftp', 'other', 'foreman-proxy'}
         assert has_feature(result['mapped']['features'], 'foreman-proxy')
 
+    def test_dhcp_infoblox_mapping(self):
+        """Map installer DHCP Infoblox parameters and derive the feature from the provider."""
+        old_config = {
+            'foreman_proxy': {
+                'dhcp_server': 'infoblox.example.test',
+                'dhcp_provider': 'infoblox',
+            },
+            'foreman_proxy::plugin::dhcp::infoblox': {
+                'username': 'admin',
+                'password': 'secret',
+                'dns_view': 'internal',
+                'network_view': 'internal',
+                'record_type': 'fixedaddress',
+                'used_ips_search_type': 'used',
+            },
+        }
+
+        result = migrate_answers.apply_mappings(old_config)
+
+        assert result['mapped']['features'] == ['foreman-proxy', 'dhcp']
+        assert result['mapped']['foreman_proxy_dhcp_provider'] == 'infoblox'
+        assert has_feature(result['mapped']['features'], 'foreman-proxy')
+        assert result['mapped']['foreman_proxy_dhcp_server'] == 'infoblox.example.test'
+        assert result['mapped']['foreman_proxy_dhcp_infoblox_username'] == 'admin'
+        assert result['mapped']['foreman_proxy_dhcp_infoblox_password'] == 'secret'
+        assert result['mapped']['foreman_proxy_dhcp_infoblox_dns_view'] == 'internal'
+        assert result['mapped']['foreman_proxy_dhcp_infoblox_network_view'] == 'internal'
+        assert result['mapped']['foreman_proxy_dhcp_infoblox_record_type'] == 'fixedaddress'
+        assert result['mapped']['foreman_proxy_dhcp_infoblox_used_ips_search_type'] == 'used'
+        assert result['unmappable'] == []
+
+    def test_dns_infoblox_mapping(self):
+        """Map installer DNS Infoblox parameters and derive the feature from the provider."""
+        old_config = {
+            'foreman_proxy': {
+                'dns_provider': 'infoblox',
+            },
+            'foreman_proxy::plugin::dns::infoblox': {
+                'dns_server': 'infoblox.example.test',
+                'username': 'admin',
+                'password': 'secret',
+                'dns_view': 'internal',
+            },
+        }
+
+        result = migrate_answers.apply_mappings(old_config)
+
+        assert result['mapped']['features'] == ['foreman-proxy', 'dns']
+        assert result['mapped']['foreman_proxy_dns_provider'] == 'infoblox'
+        assert has_feature(result['mapped']['features'], 'foreman-proxy')
+        assert result['mapped']['foreman_proxy_dns_infoblox_dns_server'] == 'infoblox.example.test'
+        assert result['mapped']['foreman_proxy_dns_infoblox_username'] == 'admin'
+        assert result['mapped']['foreman_proxy_dns_infoblox_password'] == 'secret'
+        assert result['mapped']['foreman_proxy_dns_infoblox_dns_view'] == 'internal'
+        assert result['unmappable'] == []
+
+    def test_dhcp_and_dns_infoblox_feature_merge(self):
+        """Enabling both providers merges both feature names without duplicates."""
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {'tftp': True, 'dhcp_provider': 'infoblox', 'dns_provider': 'infoblox'},
+        })
+
+        assert result['mapped']['features'] == ['foreman-proxy', 'tftp', 'dhcp', 'dns']
+        assert result['mapped']['foreman_proxy_dhcp_provider'] == 'infoblox'
+        assert result['mapped']['foreman_proxy_dns_provider'] == 'infoblox'
+
+    def test_enabled_dhcp_with_infoblox_provider(self):
+        """An explicitly enabled DHCP service with the Infoblox provider enables the dhcp feature."""
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {'dhcp': True, 'dhcp_provider': 'infoblox', 'dhcp_server': 'infoblox.example.test'},
+        })
+
+        assert result['mapped']['features'] == ['foreman-proxy', 'dhcp']
+        assert result['mapped']['foreman_proxy_dhcp_provider'] == 'infoblox'
+        assert result['mapped']['foreman_proxy_dhcp_server'] == 'infoblox.example.test'
+        assert result['unmappable'] == []
+
+    def test_enabled_dhcp_with_unsupported_provider_is_unmappable(self):
+        """Enabled DHCP with a provider foremanctl does not support is flagged for manual review."""
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {'dhcp': True, 'dhcp_provider': 'isc', 'dhcp_server': '127.0.0.1'},
+        })
+
+        assert result['mapped']['features'] == ['foreman-proxy']
+        assert 'foreman_proxy_dhcp_provider' not in result['mapped']
+        assert 'foreman_proxy_dhcp_server' not in result['mapped']
+        assert result['unmappable'] == ['foreman_proxy::dhcp_provider']
+
+    def test_enabled_dhcp_without_provider_uses_installer_default(self):
+        """Enabled DHCP without a provider falls back to the installer default (isc), which is unmappable."""
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {'dhcp': True},
+        })
+
+        assert result['mapped']['features'] == ['foreman-proxy']
+        assert result['unmappable'] == ['foreman_proxy::dhcp_provider']
+
+    def test_enabled_dns_with_unsupported_provider_is_unmappable(self):
+        """Enabled DNS with a provider foremanctl does not support is flagged for manual review."""
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {'dns': True, 'dns_provider': 'nsupdate_gss'},
+        })
+
+        assert result['mapped']['features'] == ['foreman-proxy']
+        assert result['unmappable'] == ['foreman_proxy::dns_provider']
+
+    def test_dns_nsupdate_mapping(self):
+        """Enabled nsupdate DNS is migrated with its server and key file."""
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {
+                'dns': True,
+                'dns_provider': 'nsupdate',
+                'dns_server': '127.0.0.1',
+                'keyfile': '/etc/rndc.key',
+            },
+        })
+
+        assert result['mapped']['features'] == ['foreman-proxy', 'dns']
+        assert result['mapped']['foreman_proxy_dns_provider'] == 'nsupdate'
+        assert result['mapped']['foreman_proxy_dns_server'] == '127.0.0.1'
+        assert result['mapped']['foreman_proxy_dns_nsupdate_keyfile'] == '/etc/rndc.key'
+        assert result['unmappable'] == []
+
+    def test_dns_infoblox_ignores_nsupdate_settings(self):
+        """nsupdate-only settings are not carried over when DNS uses Infoblox."""
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {
+                'dns': True,
+                'dns_provider': 'infoblox',
+                'dns_server': '127.0.0.1',
+                'keyfile': '/etc/rndc.key',
+            },
+        })
+
+        assert result['mapped']['foreman_proxy_dns_provider'] == 'infoblox'
+        assert 'foreman_proxy_dns_server' not in result['mapped']
+        assert 'foreman_proxy_dns_nsupdate_keyfile' not in result['mapped']
+        assert result['unmappable'] == []
+
+    def test_disabled_services_with_default_providers_are_not_reported(self):
+        """Installer defaults (services disabled, isc/nsupdate providers) produce no features and no noise."""
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {
+                'dhcp': False,
+                'dhcp_provider': 'isc',
+                'dhcp_server': '127.0.0.1',
+                'dns': False,
+                'dns_provider': 'nsupdate',
+                'dns_server': '127.0.0.1',
+                'keyfile': '/etc/rndc.key',
+            },
+        })
+
+        assert result['mapped']['features'] == ['foreman-proxy']
+        assert 'foreman_proxy_dhcp_server' not in result['mapped']
+        assert 'foreman_proxy_dns_server' not in result['mapped']
+        assert result['unmappable'] == []
+
+    def test_disabled_dhcp_with_infoblox_provider_does_not_enable_feature(self):
+        """A disabled DHCP service does not enable dhcp even if the provider is still infoblox."""
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {'dhcp': False, 'dhcp_provider': 'infoblox'},
+        })
+
+        assert result['mapped']['features'] == ['foreman-proxy']
+        assert 'foreman_proxy_dhcp_provider' not in result['mapped']
+
+    def test_disabled_dns_with_infoblox_provider_does_not_enable_feature(self):
+        """A disabled DNS service does not enable dns even if the provider is still infoblox."""
+        result = migrate_answers.apply_mappings({
+            'foreman_proxy': {'dns': False, 'dns_provider': 'infoblox'},
+        })
+
+        assert result['mapped']['features'] == ['foreman-proxy']
+        assert 'foreman_proxy_dns_provider' not in result['mapped']
+
     def test_enabled_tftp_with_missing_values_reports_operator_requirements(self):
         """Use defaults when enabled TFTP has no root or server name."""
         result = migrate_answers.apply_mappings({

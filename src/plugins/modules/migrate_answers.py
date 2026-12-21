@@ -86,6 +86,72 @@ def map_feature(value, name):
     raise ValueError(f"Invalid value: {value!r}; expected a boolean")
 
 
+def merge_features(result, features):
+    """Add features to result['features'] without duplicating entries."""
+    if not features:
+        return
+
+    existing_features = result.setdefault('features', [])
+    for feature in features:
+        if feature not in existing_features:
+            existing_features.append(feature)
+
+
+# Installer-side provider settings and how to carry them over into foremanctl.
+# 'settings' maps installer foreman_proxy parameters that only make sense for that provider.
+PROVIDER_MIGRATIONS = {
+    'dhcp': {
+        'default_provider': 'isc',
+        'provider_param': 'foreman_proxy_dhcp_provider',
+        'providers': {
+            'infoblox': {
+                'dhcp_server': 'foreman_proxy_dhcp_server',
+            },
+        },
+    },
+    'dns': {
+        'default_provider': 'nsupdate',
+        'provider_param': 'foreman_proxy_dns_provider',
+        'providers': {
+            'infoblox': {},
+            'nsupdate': {
+                'dns_server': 'foreman_proxy_dns_server',
+                'keyfile': 'foreman_proxy_dns_nsupdate_keyfile',
+            },
+        },
+    },
+}
+
+
+def map_provider_features(flat_config, result, unmappable):
+    """
+    Enable the dhcp/dns features and set their provider from the installer's
+    foreman_proxy::<service> and foreman_proxy::<service>_provider settings.
+
+    Disabled services are skipped entirely, so their (default) provider never shows up
+    for manual review. Enabled services whose provider has no foremanctl equivalent are
+    recorded as unmappable.
+    """
+    for feature, migration in PROVIDER_MIGRATIONS.items():
+        enabled = flat_config.get(('foreman_proxy', feature))
+        provider = flat_config.get(('foreman_proxy', f'{feature}_provider'))
+
+        if enabled is False or (enabled is None and provider is None):
+            continue
+
+        provider = provider or migration['default_provider']
+        if provider not in migration['providers']:
+            unmappable.append(f'foreman_proxy::{feature}_provider')
+            continue
+
+        merge_features(result, [feature])
+        result[migration['provider_param']] = provider
+        for old_key, new_key in migration['providers'][provider].items():
+            value = flat_config.get(('foreman_proxy', old_key))
+            if value is not None:
+                result[new_key] = value
+
+
 PARAMETER_MAP = {
     # Database configuration
     ('foreman', 'db_host'): 'database_host',
@@ -143,6 +209,26 @@ PARAMETER_MAP = {
     ('foreman_proxy', 'bmc_default_provider'): ('foreman_proxy_bmc_ipmi_implementation', migrate_bmc_ipmi_implementation),
     ('foreman_proxy', 'bmc_redfish_verify_ssl'): 'foreman_proxy_bmc_redfish_verify_ssl',
 
+     # DHCP / DNS: features, providers and provider-specific settings are mapped by
+     # map_provider_features, which needs to look at several parameters at once
+     ('foreman_proxy', 'dhcp'): 'IGNORE',
+     ('foreman_proxy', 'dhcp_provider'): 'IGNORE',
+     ('foreman_proxy', 'dhcp_server'): 'IGNORE',
+     ('foreman_proxy', 'dns'): 'IGNORE',
+     ('foreman_proxy', 'dns_provider'): 'IGNORE',
+     ('foreman_proxy', 'dns_server'): 'IGNORE',
+     ('foreman_proxy', 'keyfile'): 'IGNORE',
+     ('foreman_proxy::plugin::dhcp::infoblox', 'username'): 'foreman_proxy_dhcp_infoblox_username',
+     ('foreman_proxy::plugin::dhcp::infoblox', 'password'): 'foreman_proxy_dhcp_infoblox_password',
+     ('foreman_proxy::plugin::dhcp::infoblox', 'dns_view'): 'foreman_proxy_dhcp_infoblox_dns_view',
+     ('foreman_proxy::plugin::dhcp::infoblox', 'network_view'): 'foreman_proxy_dhcp_infoblox_network_view',
+     ('foreman_proxy::plugin::dhcp::infoblox', 'record_type'): 'foreman_proxy_dhcp_infoblox_record_type',
+     ('foreman_proxy::plugin::dhcp::infoblox', 'used_ips_search_type'): 'foreman_proxy_dhcp_infoblox_used_ips_search_type',
+     ('foreman_proxy::plugin::dns::infoblox', 'dns_server'): 'foreman_proxy_dns_infoblox_dns_server',
+     ('foreman_proxy::plugin::dns::infoblox', 'username'): 'foreman_proxy_dns_infoblox_username',
+     ('foreman_proxy::plugin::dns::infoblox', 'password'): 'foreman_proxy_dns_infoblox_password',
+     ('foreman_proxy::plugin::dns::infoblox', 'dns_view'): 'foreman_proxy_dns_infoblox_dns_view',
+
     # Base features
     'foreman': ('features', map_foreman_feature),
     'foreman::cli': ('features', map_hammer_feature),
@@ -161,6 +247,10 @@ PARAMETER_MAP = {
     'foreman::plugin::webhooks': ('features', map_webhooks_feature),
 
     # Proxy plugins
+    # The Infoblox sections only carry parameters, which are mapped individually above;
+    # the dhcp/dns features themselves are derived by map_provider_features.
+    'foreman_proxy::plugin::dhcp::infoblox': 'IGNORE',
+    'foreman_proxy::plugin::dns::infoblox': 'IGNORE',
     'foreman_proxy::plugin::ansible': ('features', map_ansible_feature),
     'foreman_proxy::plugin::remote_execution::script': ('features', map_remote_execution_feature),
 
@@ -309,10 +399,7 @@ def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
 
             if new_value is not None:
                 if new_key == 'features':
-                    existing_features = result.setdefault('features', [])
-                    for feature in new_value:
-                        if feature not in existing_features:
-                            existing_features.append(feature)
+                    merge_features(result, new_value)
                 else:
                     result[new_key] = new_value
         else:
@@ -322,6 +409,8 @@ def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
                 else:
                     param_name = str(old_key)
                 unmappable.append(param_name)
+
+    map_provider_features(flat_config, result, unmappable)
 
     if result.get('database_mode', 'internal') == 'internal':
         db_host = flat_config.get(('foreman', 'db_host'))

@@ -183,6 +183,11 @@ def certificates(server_fqdn):
     return yaml.safe_load(template.render(context))
 
 
+@pytest.fixture(scope="session")
+def obsah_parameters_file():
+    return PARAMETERS_FILE
+
+
 @pytest.fixture(scope="module")
 def obsah_params():
     with open(PARAMETERS_FILE) as f:
