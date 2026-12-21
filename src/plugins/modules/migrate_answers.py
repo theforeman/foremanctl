@@ -247,6 +247,10 @@ PARAMETER_MAP = {
     'foreman::plugin::webhooks': ('features', map_webhooks_feature),
 
     # Proxy plugins
+    # The Infoblox sections only carry parameters, which are mapped individually above;
+    # the dhcp/dns features themselves are derived by map_provider_features.
+    'foreman_proxy::plugin::dhcp::infoblox': 'IGNORE',
+    'foreman_proxy::plugin::dns::infoblox': 'IGNORE',
     'foreman_proxy::plugin::ansible': ('features', map_ansible_feature),
     'foreman_proxy::plugin::remote_execution::script': ('features', map_remote_execution_feature),
 

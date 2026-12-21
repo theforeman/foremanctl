@@ -323,7 +323,7 @@ class TestParameterMapping:
 
         result = migrate_answers.apply_mappings(old_config)
 
-        assert result['mapped']['features'] == ['dhcp']
+        assert result['mapped']['features'] == ['foreman-proxy', 'dhcp']
         assert result['mapped']['foreman_proxy_dhcp_provider'] == 'infoblox'
         assert has_feature(result['mapped']['features'], 'foreman-proxy')
         assert result['mapped']['foreman_proxy_dhcp_server'] == 'infoblox.example.test'
@@ -351,7 +351,7 @@ class TestParameterMapping:
 
         result = migrate_answers.apply_mappings(old_config)
 
-        assert result['mapped']['features'] == ['dns']
+        assert result['mapped']['features'] == ['foreman-proxy', 'dns']
         assert result['mapped']['foreman_proxy_dns_provider'] == 'infoblox'
         assert has_feature(result['mapped']['features'], 'foreman-proxy')
         assert result['mapped']['foreman_proxy_dns_infoblox_dns_server'] == 'infoblox.example.test'
@@ -366,7 +366,7 @@ class TestParameterMapping:
             'foreman_proxy': {'tftp': True, 'dhcp_provider': 'infoblox', 'dns_provider': 'infoblox'},
         })
 
-        assert result['mapped']['features'] == ['tftp', 'dhcp', 'dns']
+        assert result['mapped']['features'] == ['foreman-proxy', 'tftp', 'dhcp', 'dns']
         assert result['mapped']['foreman_proxy_dhcp_provider'] == 'infoblox'
         assert result['mapped']['foreman_proxy_dns_provider'] == 'infoblox'
 
@@ -376,7 +376,7 @@ class TestParameterMapping:
             'foreman_proxy': {'dhcp': True, 'dhcp_provider': 'infoblox', 'dhcp_server': 'infoblox.example.test'},
         })
 
-        assert result['mapped']['features'] == ['dhcp']
+        assert result['mapped']['features'] == ['foreman-proxy', 'dhcp']
         assert result['mapped']['foreman_proxy_dhcp_provider'] == 'infoblox'
         assert result['mapped']['foreman_proxy_dhcp_server'] == 'infoblox.example.test'
         assert result['unmappable'] == []
@@ -387,7 +387,7 @@ class TestParameterMapping:
             'foreman_proxy': {'dhcp': True, 'dhcp_provider': 'isc', 'dhcp_server': '127.0.0.1'},
         })
 
-        assert 'features' not in result['mapped']
+        assert result['mapped']['features'] == ['foreman-proxy']
         assert 'foreman_proxy_dhcp_provider' not in result['mapped']
         assert 'foreman_proxy_dhcp_server' not in result['mapped']
         assert result['unmappable'] == ['foreman_proxy::dhcp_provider']
@@ -398,7 +398,7 @@ class TestParameterMapping:
             'foreman_proxy': {'dhcp': True},
         })
 
-        assert 'features' not in result['mapped']
+        assert result['mapped']['features'] == ['foreman-proxy']
         assert result['unmappable'] == ['foreman_proxy::dhcp_provider']
 
     def test_enabled_dns_with_unsupported_provider_is_unmappable(self):
@@ -407,7 +407,7 @@ class TestParameterMapping:
             'foreman_proxy': {'dns': True, 'dns_provider': 'nsupdate_gss'},
         })
 
-        assert 'features' not in result['mapped']
+        assert result['mapped']['features'] == ['foreman-proxy']
         assert result['unmappable'] == ['foreman_proxy::dns_provider']
 
     def test_dns_nsupdate_mapping(self):
@@ -421,7 +421,7 @@ class TestParameterMapping:
             },
         })
 
-        assert result['mapped']['features'] == ['dns']
+        assert result['mapped']['features'] == ['foreman-proxy', 'dns']
         assert result['mapped']['foreman_proxy_dns_provider'] == 'nsupdate'
         assert result['mapped']['foreman_proxy_dns_server'] == '127.0.0.1'
         assert result['mapped']['foreman_proxy_dns_nsupdate_keyfile'] == '/etc/rndc.key'
@@ -457,7 +457,7 @@ class TestParameterMapping:
             },
         })
 
-        assert 'features' not in result['mapped']
+        assert result['mapped']['features'] == ['foreman-proxy']
         assert 'foreman_proxy_dhcp_server' not in result['mapped']
         assert 'foreman_proxy_dns_server' not in result['mapped']
         assert result['unmappable'] == []
@@ -468,7 +468,7 @@ class TestParameterMapping:
             'foreman_proxy': {'dhcp': False, 'dhcp_provider': 'infoblox'},
         })
 
-        assert 'features' not in result['mapped']
+        assert result['mapped']['features'] == ['foreman-proxy']
         assert 'foreman_proxy_dhcp_provider' not in result['mapped']
 
     def test_disabled_dns_with_infoblox_provider_does_not_enable_feature(self):
@@ -477,7 +477,7 @@ class TestParameterMapping:
             'foreman_proxy': {'dns': False, 'dns_provider': 'infoblox'},
         })
 
-        assert 'features' not in result['mapped']
+        assert result['mapped']['features'] == ['foreman-proxy']
         assert 'foreman_proxy_dns_provider' not in result['mapped']
 
     def test_enabled_tftp_with_missing_values_reports_operator_requirements(self):
