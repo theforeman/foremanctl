@@ -84,3 +84,38 @@ def test_rsa_certificates_request_key_encipherment(tmp_path):
 @pytest.mark.parametrize('algorithm', ['ECC', 'ML-DSA-87'])
 def test_non_rsa_certificates_only_request_digital_signature(tmp_path, algorithm):
     assert resolve_algorithm(tmp_path, algorithm)['key_usage'] == ['digitalSignature']
+
+
+@pytest.mark.parametrize('change_algorithm', [False, True], ids=['same-algorithm', 'changed-algorithm'])
+def test_existing_ca_requires_renewal_for_algorithm_change(tmp_path, certificate_authority, run_certificate_tasks, change_algorithm):
+    """Exercise the real CA guard, without regenerating or modifying the CA."""
+    certs = tmp_path / 'certs'
+    private = tmp_path / 'private'
+    certs.mkdir()
+    private.mkdir()
+    ca_certificate = certs / 'ca.crt'
+    ca_key = private / 'ca.key'
+    shutil.copyfile(certificate_authority['ca_certificate'], ca_certificate)
+    shutil.copyfile(certificate_authority['ca_key'], ca_key)
+    original_certificate = ca_certificate.read_bytes()
+    original_key = ca_key.read_bytes()
+
+    existing_algorithm = certificate_authority['algorithm']
+    requested_algorithm = existing_algorithm
+    if change_algorithm:
+        requested_algorithm = 'ECC' if existing_algorithm == 'RSA' else 'RSA'
+
+    # certificates_ca_renew defaults to false. An existing CA also prevents
+    # the generation block (which requires root ownership) from running.
+    result = run_certificate_tasks(tmp_path, requested_algorithm, tasks_from='ca')
+    output = result.stdout + result.stderr
+    if change_algorithm:
+        assert result.returncode == 2, output
+        assert f'The existing CA key uses {existing_algorithm}, but' in output
+        assert f'--add-certificate-algorithm requested {requested_algorithm}.' in output
+        assert 'Pass --certificate-ca-renew to reissue the CA and all certificates.' in output
+    else:
+        assert result.returncode == 0, output
+
+    assert ca_certificate.read_bytes() == original_certificate
+    assert ca_key.read_bytes() == original_key
