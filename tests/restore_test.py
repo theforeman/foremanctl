@@ -1,3 +1,4 @@
+import os
 import subprocess
 
 import pytest
@@ -9,7 +10,8 @@ def test_restore_rejects_nonexistent_backup_directory(server, server_hostname, t
     assert not server.file(str(backup_dir)).exists
 
     result = subprocess.run(
-        ['./foremanctl', 'restore', str(backup_dir), '--force', '--target-host', server_hostname],
+        ['./foremanctl', 'restore', str(backup_dir), '--force'],
+        env={**os.environ, 'FOREMANCTL_TARGET_HOST': server_hostname},
         capture_output=True, text=True, timeout=300,
     )
 
@@ -31,7 +33,8 @@ def test_restore_requires_force_on_existing_deployment(server, server_hostname, 
     was_running = server.service('foreman.target').is_running
 
     result = subprocess.run(
-        ['./foremanctl', 'restore', str(backup_dir), '--target-host', server_hostname],
+        ['./foremanctl', 'restore', str(backup_dir)],
+        env={**os.environ, 'FOREMANCTL_TARGET_HOST': server_hostname},
         capture_output=True, text=True, timeout=300,
     )
 

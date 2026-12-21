@@ -80,7 +80,8 @@ def backup_result(server, server_hostname, state_with_stale_snapshot):
     assert result.rc == 0, f"Failed to create backup directory on VM: {result.stderr}"
 
     result = subprocess.run(
-        ['./foremanctl', 'backup', BACKUP_DIR, '--target-host', server_hostname],
+        ['./foremanctl', 'backup', BACKUP_DIR],
+        env={**os.environ, 'FOREMANCTL_TARGET_HOST': server_hostname},
         capture_output=True, text=True,
     )
     returncode = result.returncode
@@ -156,7 +157,8 @@ def test_incremental_backup_rejects_nonexistent_base_backup(server, server_hostn
     assert not server.file(str(base_backup_dir)).exists
 
     result = subprocess.run(
-        ['./foremanctl', 'backup', str(backup_dir), '--base-backup', str(base_backup_dir), '--target-host', server_hostname],
+        ['./foremanctl', 'backup', str(backup_dir), '--base-backup', str(base_backup_dir)],
+        env={**os.environ, 'FOREMANCTL_TARGET_HOST': server_hostname},
         capture_output=True, text=True, timeout=300,
     )
 
