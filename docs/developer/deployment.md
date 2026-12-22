@@ -13,6 +13,70 @@ There is a desire to allow deployments where a single `foremanctl` control node 
 The rest of this documentation assumes you have `foremanctl` installed inside a VM and "control node" and "managed node" are the same system (`localhost`).
 If they are not, adjust any calls to use `./foremanctl` from the Git checkout.
 
+## Firewall prerequisites
+
+Configure host and network firewalls before running `foremanctl deploy`, `foremanctl deploy-proxy`, or `foremanctl restore`.
+Foremanctl deploys the services, but it does not open their host firewall ports.
+If you do not use `firewall-cmd`, apply equivalent rules with your firewall management tool.
+
+On each host, identify the firewalld zone that handles the expected deployment traffic:
+
+```console
+# firewall-cmd --get-active-zones
+# ZONE=your-deployment-zone
+```
+
+Replace `your-deployment-zone` with the appropriate zone for that host, taking account of interface and source bindings.
+If the relevant traffic uses more than one zone, configure the rules for each relevant zone as appropriate.
+The commands below add only the required rules to both runtime and permanent configuration without copying unrelated runtime changes over existing permanent rules.
+
+### Server host
+
+Allow HTTP and HTTPS access to the Foreman server:
+
+```console
+# firewall-cmd --zone="$ZONE" \
+  --add-service=http \
+  --add-service=https
+# firewall-cmd --permanent --zone="$ZONE" \
+  --add-service=http \
+  --add-service=https
+```
+
+### Proxy host
+
+Allow HTTP and HTTPS access to the proxy's content service, access to the provisioning templates service on TCP port 8000, and communication with the Foreman Proxy API on TCP port 8443:
+
+```console
+# firewall-cmd --zone="$ZONE" \
+  --add-port=8000/tcp \
+  --add-port=8443/tcp \
+  --add-service=http \
+  --add-service=https
+# firewall-cmd --permanent --zone="$ZONE" \
+  --add-port=8000/tcp \
+  --add-port=8443/tcp \
+  --add-service=http \
+  --add-service=https
+```
+
+Ensure that network firewalls permit the Foreman server to reach the proxy on TCP port 8443 and permit the proxy to reach the Foreman server on TCP port 443.
+For a content-enabled proxy, also permit the Foreman server to reach the proxy on TCP port 443 for Pulp smart proxy registration and feature discovery.
+Restrict access to the expected server, proxy, and client networks where possible.
+
+Verify both the active and permanent rules in the selected zone on each host:
+
+```console
+# firewall-cmd --zone="$ZONE" --list-all
+# firewall-cmd --permanent --zone="$ZONE" --list-all
+```
+
+These examples use Foremanctl's defaults. If you changed the listener ports, use the configured ports instead.
+
+Optional features such as DNS, DHCP, TFTP, Puppet, and remote execution require additional ports.
+Review the current [Foreman server](https://docs.theforeman.org/nightly/Planning_for_Project/index-katello.html#foreman-port-and-firewall-requirements) and [Smart Proxy](https://docs.theforeman.org/nightly/Planning_for_Project/index-katello.html#smart-proxy-port-and-firewall-requirements) port requirements before enabling those features.
+Internal container services do not need public firewall rules; see [Network Architecture](../architecture/network.md) for the exposed entry points.
+
 ## Deployment Types
 
 foremanctl supports two deployment types: **server** and **proxy**. Each has its own sub-command, flavor, and set of services.
