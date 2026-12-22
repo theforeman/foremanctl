@@ -1,6 +1,6 @@
 ---
 help: |
-  Create offline backup of databases and configuration
+  Back up databases and configuration
 
 variables:
   backup_dir:
@@ -40,4 +40,10 @@ variables:
       A positive integer without a suffix specifies bytes (e.g., '1048576').
       Creates multi-volume archives: pulp-content.tar.gz.part000000, .part000001, etc.
       See 'man split' SIZE format for valid values.
+    persist: false
+
+  backup_online:
+    parameter: --online
+    help: Keep the API available by pausing only Dynflow and Pulp workers
+    action: store_true
     persist: false
