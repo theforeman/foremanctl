@@ -171,6 +171,14 @@ IGNORE_PARAMS = {'IGNORE'}
 
 LAST_SCENARIO_YAML = '/etc/foreman-installer/scenarios.d/last_scenario.yaml'
 
+# Add new flavors here when they become available to migration.
+AVAILABLE_FLAVORS = {
+    'katello',
+    'satellite',
+    'foreman-proxy-content',
+    'capsule',
+}
+
 
 def load_scenario_data(scenario_file=LAST_SCENARIO_YAML):
     """Read scenario file and return the data"""
@@ -332,6 +340,12 @@ def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
         result['tuning'] = old_tuning
 
     result['flavor'] = old_scenario
+    flavor_supported = old_scenario in AVAILABLE_FLAVORS
+    if not flavor_supported:
+        warnings.append(
+            f"Installer scenario '{old_scenario}' has no supported foremanctl flavor. "
+            "Migration can be previewed but cannot be applied."
+        )
 
     if flat_config.get(('foreman_proxy', 'tftp_managed')) is True:
         warnings.append(
@@ -354,6 +368,7 @@ def apply_mappings(old_config, old_tuning='default', old_scenario='katello'):
         'mapped': result,
         'unmappable': unmappable,
         'warnings': warnings,
+        'flavor_supported': flavor_supported,
     }
 
 
@@ -369,6 +384,7 @@ def run_module():
         unmappable=[],
         warnings=[],
         mapped={},
+        flavor_supported=False,
     )
 
     module = AnsibleModule(
@@ -395,6 +411,7 @@ def run_module():
         result['unmappable'] = migration_result['unmappable']
         result['warnings'] = migration_result['warnings']
         result['mapped'] = migration_result['mapped']
+        result['flavor_supported'] = migration_result['flavor_supported']
 
         if migration_result['unmappable']:
             for param in migration_result['unmappable']:

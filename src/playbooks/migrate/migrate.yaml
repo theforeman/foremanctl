@@ -12,22 +12,6 @@
         answer_file: "{{ answer_file | default(omit) }}"
       register: migration_result
 
-    - name: Load foremanctl, flavor and database defaults
-      ansible.builtin.include_vars:
-        file: "{{ item }}"
-      loop:
-        - "../../vars/defaults.yml"
-        - "../../vars/flavors/{{ migration_result.mapped.flavor | default('katello') }}.yml"
-        - "../../vars/database.yml"
-
-    - name: Use migrated answers as check inputs
-      ansible.builtin.set_fact:
-        "{{ item.key }}": "{{ item.value }}"
-      loop: "{{ migration_result.mapped | dict2items }}"
-      loop_control:
-        label: "{{ item.key }}"
-      no_log: true
-
     - name: Display migrated configuration to stdout
       when: output is not defined
       ansible.builtin.debug:
@@ -53,7 +37,34 @@
       vars:
         _unmappable_warning: "Warning: {{ migration_result.unmappable | length }} parameter(s) could not be mapped - see warnings above"
 
+    - name: Reject an unsupported flavor when applying migration
+      when: migrate_apply | default(false)
+      ansible.builtin.assert:
+        that: migration_result.flavor_supported
+        fail_msg: >-
+          Cannot apply migration: the '{{ migration_result.mapped.flavor }}'
+          flavor is not supported by foremanctl.
+
+    - name: Load foremanctl, flavor and database defaults
+      when: migration_result.flavor_supported
+      ansible.builtin.include_vars:
+        file: "{{ item }}"
+      loop:
+        - "../../vars/defaults.yml"
+        - "../../vars/flavors/{{ migration_result.mapped.flavor }}.yml"
+        - "../../vars/database.yml"
+
+    - name: Use migrated answers as check inputs
+      when: migration_result.flavor_supported
+      ansible.builtin.set_fact:
+        "{{ item.key }}": "{{ item.value }}"
+      loop: "{{ migration_result.mapped | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      no_log: true
+
     - name: Run checks to verify deployment requirements
+      when: migration_result.flavor_supported
       ansible.builtin.include_role:
         name: checks
       vars:
