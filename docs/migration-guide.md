@@ -49,6 +49,7 @@ This shows:
 - Mapped answer file parameters and their new values
 - Unmappable parameters that need manual review
 - Certificate state detected on the system
+- Results of the deployment checks
 
 ### Apply Migration
 
@@ -58,9 +59,21 @@ foremanctl migrate --apply
 ```
 
 This:
+- Runs the deployment checks and stops if any fail
 - Writes migrated parameters to the foremanctl configuration
 - Normalizes installer certificates into `/var/lib/foremanctl/certs/`
 - Backs up the original `/root/ssl-build/` directory to `/root/ssl-build.bak/`
+
+## Checks
+
+`foremanctl migrate` runs the same preflight checks as `foremanctl deploy` for the
+detected installer scenario. Values such as the tuning profile and database settings
+come from the installer configuration, so the checks match the deployment being
+migrated.
+
+Checks run in preview and apply mode without changing the existing deployment. If a
+check fails, the command exits with an error. With `--apply`, migration changes are made
+only after all checks pass.
 
 ### Custom Answer File
 
