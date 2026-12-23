@@ -105,6 +105,22 @@ class TestParameterMapping:
 
         assert result['mapped'] == {'flavor': 'katello'}
         assert result['unmappable'] == []
+        assert result['flavor_supported'] is True
+
+    @pytest.mark.parametrize('flavor', migrate_answers.AVAILABLE_FLAVORS)
+    def test_available_flavor(self, flavor):
+        result = migrate_answers.apply_mappings({}, old_scenario=flavor)
+
+        assert result['mapped']['flavor'] == flavor
+        assert result['flavor_supported'] is True
+        assert result['warnings'] == []
+
+    def test_unavailable_flavor(self):
+        result = migrate_answers.apply_mappings({}, old_scenario='foreman')
+
+        assert result['mapped']['flavor'] == 'foreman'
+        assert result['flavor_supported'] is False
+        assert "scenario 'foreman' has no supported" in result['warnings'][0]
 
     def test_mixed_config(self):
         """Test with mix of mappable and unmappable parameters"""
