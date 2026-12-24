@@ -21,6 +21,7 @@
     login_user: "{{ db_item.user }}"
     login_password: "{{ db_item.password }}"
     login_db: "{{ db_item.database }}"
+    login_port: "{{ db_item.port }}"
     ca_cert: "{{ _check_database_connection_ca_cert.path | default(omit) }}"
     ssl_mode: "{{ db_item.ssl_mode | default(omit) }}"
   register: check_database_connection_ping_result
