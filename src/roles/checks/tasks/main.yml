@@ -12,9 +12,8 @@
   ansible.builtin.include_role:
     name: check_database_index
   vars:
-    check_database_index_database: "{{ item.database }}"
-  loop: "{{ checks_databases }}"
-  no_log: true
+    check_database_index_database: "{{ item }}"
+  loop: "{{ checks_databases | map(attribute='database') | list }}"
   when: database_mode == 'internal'
 
 - name: Report status of checks
