@@ -1,7 +1,7 @@
 ---
 - name: Check Foreman API responds
   ansible.builtin.uri:
-    url: "{{ foreman_url }}/api/v2/ping"
+    url: "{{ check_foreman_api_foreman_url }}/api/v2/ping"
     validate_certs: false
     status_code: 200
     timeout: 10
@@ -13,7 +13,7 @@
     that:
       - check_foreman_api_ping.status == 200
     fail_msg: >
-      Foreman API is unreachable at {{ foreman_url }}/api/v2/ping.
+      Foreman API is unreachable at {{ check_foreman_api_foreman_url }}/api/v2/ping.
       {% if check_foreman_api_ping.status == -1 %}
       Connection failed - foreman.service may not be running.
       {% else %}
@@ -28,6 +28,6 @@
     success_msg: "Foreman tasks status: ok"
   when:
     - check_foreman_api_ping.status == 200
-    - enabled_features | has_feature('tasks')
-    - enabled_features | has_feature('katello')
+    - check_foreman_api_enabled_features | has_feature('tasks')
+    - check_foreman_api_enabled_features | has_feature('katello')
     - check_foreman_api_ping.json.results.katello is defined

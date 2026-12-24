@@ -2,8 +2,8 @@
 - name: Check DB
   ansible.builtin.include_tasks: check.yaml
   no_log: true
-  loop: "{{ checks_databases }}"
+  loop: "{{ check_database_connection_databases }}"
   loop_control:
-    loop_var: db_item
-    label: "{{ db_item.name }}"
-  when: database_mode == 'external'
+    loop_var: _db_item
+    label: "{{ _db_item.name }}"
+  when: check_database_connection_database_mode == 'external'

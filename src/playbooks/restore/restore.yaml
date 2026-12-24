@@ -8,7 +8,19 @@
     - "../../vars/database.yml"
     - "../../vars/base.yaml"
   roles:
-    - restore
+    - role: restore
+      vars:
+        restore_backup_dir: "{{ backup_dir }}"
+        restore_validate: "{{ validate | default(false) }}"
+        restore_force: "{{ force | default(false) }}"
+        restore_database_host: "{{ database_management_host }}"
+        restore_database_port: "{{ database_port }}"
+        restore_databases: "{{ databases }}"
+        restore_postgresql_admin_password: "{{ postgresql_admin_password }}"
+        restore_pulp_storage_path: "{{ pulp_storage_path }}"
+        restore_pulp_container_uid: "{{ pulp_container_uid }}"
+        restore_pulp_container_gid: "{{ pulp_container_gid }}"
+        restore_current_database_mode: "{{ database_mode }}"
 
 - name: Load restored parameters for deploy
   hosts: "{{ target_host | default('quadlet') }}"

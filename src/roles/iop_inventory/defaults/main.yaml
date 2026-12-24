@@ -7,3 +7,4 @@ iop_inventory_database_user: inventory_admin
 iop_inventory_database_password: "{{ undef(hint='Set a secure database password') }}"
 iop_inventory_database_host: postgresql
 iop_inventory_database_port: 5432
+iop_inventory_postgresql_management_host: 127.0.0.1
